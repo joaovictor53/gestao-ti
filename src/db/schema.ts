@@ -8,7 +8,6 @@ import {
   serial,
   text,
   timestamp,
-  uuid,
 } from "drizzle-orm/pg-core";
 
 // --- ENUMS ---
@@ -33,12 +32,13 @@ export const departments = pgTable("departments", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
+// Tabela de Usuários mesclada com os campos da sua app e do better-auth
 export const users = pgTable("users", {
-  id: uuid("id").primaryKey().defaultRandom(),
+  id: text("id").primaryKey(),
   name: text("name").notNull(),
   email: text("email").notNull().unique(),
   emailVerified: boolean('email_verified').default(false).notNull(),
-  password: text("password").notNull(),
+  // Campos da sua aplicação
   role: userRoleEnum("role").default("USER").notNull(),
   isCoordinator: boolean("is_coordinator").default(false).notNull(),
   departmentId: integer("department_id").references(() => departments.id, {
@@ -51,42 +51,59 @@ export const users = pgTable("users", {
     .$onUpdate(() => new Date()),
 });
 
-// ESTRUTURA CORRIGIDA para as tabelas de autenticação
+// Tabela de Sessões (do better-auth)
 export const sessions = pgTable("sessions", {
-  id: text('id').primaryKey(),
-  expiresAt: timestamp('expires_at').notNull(),
-  userId: uuid('user_id').notNull().references(()=> users.id, { onDelete: 'cascade' })
+  id: text("id").primaryKey(),
+  expiresAt: timestamp("expires_at").notNull(),
+  token: text("token").notNull().unique(),
+  createdAt: timestamp("created_at").notNull(),
+  updatedAt: timestamp("updated_at").notNull(),
+  ipAddress: text("ip_address"),
+  userAgent: text("user_agent"),
+  userId: text("user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
 });
 
+// Tabela de Contas (do better-auth)
 export const accounts = pgTable("accounts", {
-    providerId: text('provider_id').notNull(),
-    providerAccountId: text('provider_account_id').notNull(),
-    userId: uuid("user_id")
-      .notNull()
-      .references(() => users.id, { onDelete: "cascade" }),
-    accessToken: text('access_token'),
-    refreshToken: text('refresh_token'),
-    idToken: text('id_token'),
-    accessTokenExpiresAt: timestamp('access_token_expires_at'),
-  },
-  (table) => ({
-    pk: primaryKey({ columns: [table.providerId, table.providerAccountId] }),
-  })
-);
+  id: text("id").primaryKey(),
+  accountId: text("account_id").notNull(),
+  providerId: text("provider_id").notNull(),
+  userId: text("user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  accessToken: text("access_token"),
+  refreshToken: text("refresh_token"),
+  idToken: text("id_token"),
+  accessTokenExpiresAt: timestamp("access_token_expires_at"),
+  refreshTokenExpiresAt: timestamp("refresh_token_expires_at"),
+  scope: text("scope"),
+  password: text("password"),
+  createdAt: timestamp("created_at").notNull(),
+  updatedAt: timestamp("updated_at").notNull(),
+});
 
-export const verificationTokens = pgTable("verification_tokens", {
-  identifier: text('identifier').notNull(),
-  token: text('token').notNull().unique(),
-  expiresAt: timestamp('expires_at').notNull(),
-  // Adicionada ligação com o usuário
-  userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }),
- },
- (table) => ({
-  pk: primaryKey({ columns: [table.identifier, table.token] }),
- })
-);
+// Tabela de Verificações (do better-auth) com a coluna 'userId' CORRIGIDA
+export const verifications = pgTable("verifications", {
+  id: text("id").primaryKey(),
+  identifier: text("identifier").notNull(),
+  value: text("value").notNull(),
+  expiresAt: timestamp("expires_at").notNull(),
+  // CORREÇÃO: Adicionada a referência ao usuário
+  userId: text("user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  createdAt: timestamp("created_at").$defaultFn(
+    () => new Date(),
+  ),
+  updatedAt: timestamp("updated_at").$defaultFn(
+    () => new Date(),
+  ),
+});
 
-// Tabelas principais do sistema
+
+// --- Tabelas da sua Aplicação ---
 export const devices = pgTable("devices", {
   id: serial("id").primaryKey(),
   name: text("name").notNull(),
@@ -99,7 +116,7 @@ export const devices = pgTable("devices", {
   purchaseDate: timestamp("purchase_date"),
   notes: text("notes"),
   departmentId: integer("department_id").references(() => departments.id, { onDelete: "set null" }),
-  userId: uuid("user_id").references(() => users.id, { onDelete: "set null" }),
+  userId: text("user_id").references(() => users.id, { onDelete: "set null" }),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at")
     .defaultNow()
@@ -113,8 +130,8 @@ export const tickets = pgTable("tickets", {
   description: text("description"),
   status: ticketStatusEnum("status").default("ABERTO").notNull(),
   priority: ticketPriorityEnum("priority").default("MEDIA").notNull(),
-  requesterId: uuid("requester_id").notNull().references(() => users.id, { onDelete: "cascade" }),
-  assigneeId: uuid("assignee_id").references(() => users.id, { onDelete: "set null" }),
+  requesterId: text("requester_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  assigneeId: text("assignee_id").references(() => users.id, { onDelete: "set null" }),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   closedAt: timestamp("closed_at"),
 });
@@ -122,7 +139,7 @@ export const tickets = pgTable("tickets", {
 export const ticketComments = pgTable("ticket_comments", {
   id: serial("id").primaryKey(),
   content: text("content").notNull(),
-  authorId: uuid("author_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  authorId: text("author_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   ticketId: integer("ticket_id").notNull().references(() => tickets.id, { onDelete: "cascade" }),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
@@ -140,7 +157,7 @@ export const ticketsToDevices = pgTable(
 
 export const notifications = pgTable("notifications", {
   id: serial("id").primaryKey(),
-  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   title: text("title").notNull(),
   message: text("message").notNull(),
   link: text("link"),
@@ -159,18 +176,16 @@ export const departmentsRelations = relations(departments, ({ many }) => ({
 export const usersRelations = relations(users, ({ one, many }) => ({
   department: one(departments, { fields: [users.departmentId], references: [departments.id] }),
   devices: many(devices),
-  // Relações do App
   requestedTickets: many(tickets, { relationName: "requester" }),
   assignedTickets: many(tickets, { relationName: "assignee" }),
   comments: many(ticketComments),
   notifications: many(notifications),
-  // Relações de Autenticação Adicionadas
+  // Relações de Autenticação
   accounts: many(accounts),
   sessions: many(sessions),
-  verificationTokens: many(verificationTokens),
+  verificationTokens: many(verifications),
 }));
 
-// Relações de Autenticação Adicionadas
 export const sessionsRelations = relations(sessions, ({ one }) => ({
   user: one(users, { fields: [sessions.userId], references: [users.id] }),
 }));
@@ -179,11 +194,11 @@ export const accountsRelations = relations(accounts, ({ one }) => ({
   user: one(users, { fields: [accounts.userId], references: [users.id] }),
 }));
 
-export const verificationTokensRelations = relations(verificationTokens, ({ one }) => ({
-  user: one(users, { fields: [verificationTokens.userId], references: [users.id] }),
+// CORREÇÃO: A definição da relação de `verifications` está correta agora
+export const verificationsRelations = relations(verifications, ({ one }) => ({
+  user: one(users, { fields: [verifications.userId], references: [users.id] }),
 }));
 
-// Relações do App
 export const devicesRelations = relations(devices, ({ one, many }) => ({
   department: one(departments, { fields: [devices.departmentId], references: [departments.id] }),
   user: one(users, { fields: [devices.userId], references: [users.id] }),
@@ -210,6 +225,7 @@ export const ticketsToDevicesRelations = relations(ticketsToDevices, ({ one }) =
 export const notificationsRelations = relations(notifications, ({ one }) => ({
   user: one(users, { fields: [notifications.userId], references: [users.id] }),
 }));
+
 
 
 // --- TIPOS EXPORTADOS ---
