@@ -11,10 +11,10 @@
       "static/chunks/main-app.js",
       "static/chunks/app/page.js"
     ],
-    "/usuarios/page": [
+    "/authentication/page": [
       "static/chunks/webpack.js",
       "static/chunks/main-app.js",
-      "static/chunks/app/usuarios/page.js"
+      "static/chunks/app/authentication/page.js"
     ]
   }
 }
