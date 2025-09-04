@@ -4,11 +4,11 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { DashboardLayout } from "@/components/DashboardLayout";
-import Dashboard from "./pages/Dashboard";
-import Tickets from "./pages/Tickets";
-import Inventory from "./pages/Inventory";
-import Users from "./pages/Users";
-import NotFound from "./pages/NotFound";
+import Dashboard from "./pages/dashboard/Dashboard";
+import Tickets from "./pages/tickets/Tickets";
+import Inventory from "./pages/inventory/Inventory";
+import Users from "./pages/users/Users";
+import NotFound from "./pages/notfound/NotFound";
 
 const queryClient = new QueryClient();
 

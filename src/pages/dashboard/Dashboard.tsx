@@ -1,4 +1,4 @@
-import { DashboardStats } from "@/components/DashboardStats"
+import { DashboardStats } from "./components/DashboardStats"
 
 const Dashboard = () => {
   return (
