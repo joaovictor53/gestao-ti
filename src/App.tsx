@@ -8,6 +8,7 @@ import Dashboard from "./pages/dashboard/Dashboard";
 import Tickets from "./pages/tickets/Tickets";
 import Inventory from "./pages/inventory/Inventory";
 import Users from "./pages/users/Users";
+import Login from "./pages/login/Login";
 import NotFound from "./pages/notfound/NotFound";
 
 const queryClient = new QueryClient();
@@ -18,16 +19,31 @@ const App = () => (
       <Toaster />
       <Sonner />
       <BrowserRouter>
-        <DashboardLayout>
-          <Routes>
-            <Route path="/" element={<Dashboard />} />
-            <Route path="/tickets" element={<Tickets />} />
-            <Route path="/inventory" element={<Inventory />} />
-            <Route path="/users" element={<Users />} />
-            {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
-            <Route path="*" element={<NotFound />} />
-          </Routes>
-        </DashboardLayout>
+        <Routes>
+          <Route path="/login" element={<Login />} />
+          <Route path="/" element={
+            <DashboardLayout>
+              <Dashboard />
+            </DashboardLayout>
+          } />
+          <Route path="/tickets" element={
+            <DashboardLayout>
+              <Tickets />
+            </DashboardLayout>
+          } />
+          <Route path="/inventory" element={
+            <DashboardLayout>
+              <Inventory />
+            </DashboardLayout>
+          } />
+          <Route path="/users" element={
+            <DashboardLayout>
+              <Users />
+            </DashboardLayout>
+          } />
+          {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
+          <Route path="*" element={<NotFound />} />
+        </Routes>
       </BrowserRouter>
     </TooltipProvider>
   </QueryClientProvider>
