@@ -4,7 +4,11 @@ import { Button } from "@/components/ui/button"
 import { Plus, Filter, Search, Monitor, Smartphone, Printer, Server, Eye, Edit, Trash2, Package, Mouse, Keyboard, HardDrive } from "lucide-react"
 import { Input } from "@/components/ui/input"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { Label } from "@/components/ui/label"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Textarea } from "@/components/ui/textarea"
+import { useToast } from "@/hooks/use-toast"
 import { useState } from "react"
 
 const equipment = [
@@ -160,6 +164,12 @@ const supplyStats = [
 const Inventory = () => {
   const [selectedItem, setSelectedItem] = useState<any>(null)
   const [isViewModalOpen, setIsViewModalOpen] = useState(false)
+  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false)
+  const [isEditModalOpen, setIsEditModalOpen] = useState(false)
+  const [editingItem, setEditingItem] = useState<any>(null)
+  const [equipmentList, setEquipmentList] = useState(equipment)
+  const [suppliesList, setSuppliesList] = useState(supplies)
+  const { toast } = useToast()
 
   const getStatusColor = (status: string) => {
     switch (status) {
@@ -189,6 +199,69 @@ const Inventory = () => {
   const handleViewItem = (item: any) => {
     setSelectedItem(item)
     setIsViewModalOpen(true)
+  }
+
+  const handleEditItem = (item: any) => {
+    setEditingItem(item)
+    setIsEditModalOpen(true)
+  }
+
+  const handleDeleteItem = (item: any) => {
+    if (item.category) {
+      // É um suprimento
+      setSuppliesList(prev => prev.filter(s => s.id !== item.id))
+    } else {
+      // É um equipamento
+      setEquipmentList(prev => prev.filter(e => e.id !== item.id))
+    }
+    toast({
+      title: "Item excluído",
+      description: `${item.name} foi excluído com sucesso.`,
+    })
+  }
+
+  const handleCreateItem = (formData: any) => {
+    const newItem = {
+      ...formData,
+      id: `${formData.type === 'equipment' ? 'EQ' : 'SP'}${String(Date.now()).slice(-3)}`,
+      lastUpdate: new Date().toISOString().split('T')[0],
+      icon: formData.type === 'equipment' ? Monitor : Package
+    }
+    
+    if (formData.itemType === 'supplies') {
+      setSuppliesList(prev => [newItem, ...prev])
+    } else {
+      setEquipmentList(prev => [newItem, ...prev])
+    }
+    
+    setIsCreateModalOpen(false)
+    toast({
+      title: "Item criado",
+      description: `${newItem.name} foi criado com sucesso.`,
+    })
+  }
+
+  const handleUpdateItem = (formData: any) => {
+    const updatedItem = {
+      ...editingItem,
+      ...formData,
+      lastUpdate: new Date().toISOString().split('T')[0]
+    }
+    
+    if (editingItem.category) {
+      // É um suprimento
+      setSuppliesList(prev => prev.map(s => s.id === editingItem.id ? updatedItem : s))
+    } else {
+      // É um equipamento
+      setEquipmentList(prev => prev.map(e => e.id === editingItem.id ? updatedItem : e))
+    }
+    
+    setIsEditModalOpen(false)
+    setEditingItem(null)
+    toast({
+      title: "Item atualizado",
+      description: `${updatedItem.name} foi atualizado com sucesso.`,
+    })
   }
 
   const renderEquipmentCard = (item: any) => (
@@ -223,10 +296,19 @@ const Inventory = () => {
             >
               <Eye className="h-4 w-4" />
             </Button>
-            <Button variant="outline" size="sm">
+            <Button 
+              variant="outline" 
+              size="sm"
+              onClick={() => handleEditItem(item)}
+            >
               <Edit className="h-4 w-4" />
             </Button>
-            <Button variant="outline" size="sm" className="text-destructive hover:text-destructive">
+            <Button 
+              variant="outline" 
+              size="sm" 
+              className="text-destructive hover:text-destructive"
+              onClick={() => handleDeleteItem(item)}
+            >
               <Trash2 className="h-4 w-4" />
             </Button>
           </div>
@@ -270,10 +352,19 @@ const Inventory = () => {
             >
               <Eye className="h-4 w-4" />
             </Button>
-            <Button variant="outline" size="sm">
+            <Button 
+              variant="outline" 
+              size="sm"
+              onClick={() => handleEditItem(item)}
+            >
               <Edit className="h-4 w-4" />
             </Button>
-            <Button variant="outline" size="sm" className="text-destructive hover:text-destructive">
+            <Button 
+              variant="outline" 
+              size="sm" 
+              className="text-destructive hover:text-destructive"
+              onClick={() => handleDeleteItem(item)}
+            >
               <Trash2 className="h-4 w-4" />
             </Button>
           </div>
@@ -291,7 +382,7 @@ const Inventory = () => {
             Gerenciar equipamentos e suprimentos de TI
           </p>
         </div>
-        <Button className="gap-2">
+        <Button className="gap-2" onClick={() => setIsCreateModalOpen(true)}>
           <Plus className="h-4 w-4" />
           Adicionar Item
         </Button>
@@ -337,7 +428,7 @@ const Inventory = () => {
             </CardHeader>
             <CardContent>
               <div className="space-y-4">
-                {equipment.map(renderEquipmentCard)}
+                {equipmentList.map(renderEquipmentCard)}
               </div>
             </CardContent>
           </Card>
@@ -377,7 +468,7 @@ const Inventory = () => {
             </CardHeader>
             <CardContent>
               <div className="space-y-4">
-                {supplies.map(renderSupplyCard)}
+                {suppliesList.map(renderSupplyCard)}
               </div>
             </CardContent>
           </Card>
@@ -473,11 +564,21 @@ const Inventory = () => {
                 <Button variant="outline" onClick={() => setIsViewModalOpen(false)}>
                   Fechar
                 </Button>
-                <Button variant="outline">
+                <Button variant="outline" onClick={() => {
+                  setIsViewModalOpen(false)
+                  handleEditItem(selectedItem)
+                }}>
                   <Edit className="h-4 w-4 mr-2" />
                   Editar
                 </Button>
-                <Button variant="outline" className="text-destructive hover:text-destructive">
+                <Button 
+                  variant="outline" 
+                  className="text-destructive hover:text-destructive"
+                  onClick={() => {
+                    setIsViewModalOpen(false)
+                    handleDeleteItem(selectedItem)
+                  }}
+                >
                   <Trash2 className="h-4 w-4 mr-2" />
                   Excluir
                 </Button>
@@ -486,7 +587,251 @@ const Inventory = () => {
           )}
         </DialogContent>
       </Dialog>
+
+      {/* Create Modal */}
+      <Dialog open={isCreateModalOpen} onOpenChange={setIsCreateModalOpen}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>Adicionar Novo Item</DialogTitle>
+          </DialogHeader>
+          <InventoryForm onSubmit={handleCreateItem} onCancel={() => setIsCreateModalOpen(false)} />
+        </DialogContent>
+      </Dialog>
+
+      {/* Edit Modal */}
+      <Dialog open={isEditModalOpen} onOpenChange={setIsEditModalOpen}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>Editar Item</DialogTitle>
+          </DialogHeader>
+          <InventoryForm 
+            initialData={editingItem} 
+            onSubmit={handleUpdateItem} 
+            onCancel={() => setIsEditModalOpen(false)}
+            isEditing 
+          />
+        </DialogContent>
+      </Dialog>
     </div>
+  )
+}
+
+const InventoryForm = ({ initialData, onSubmit, onCancel, isEditing = false }: any) => {
+  const [formData, setFormData] = useState({
+    itemType: initialData?.category ? 'supplies' : 'equipment',
+    name: initialData?.name || '',
+    type: initialData?.type || '',
+    category: initialData?.category || '',
+    user: initialData?.user || '',
+    supplier: initialData?.supplier || '',
+    location: initialData?.location || '',
+    status: initialData?.status || 'Ativo',
+    stock: initialData?.stock || 0,
+    minStock: initialData?.minStock || 0,
+    unitPrice: initialData?.unitPrice || '',
+    serialNumber: initialData?.serialNumber || '',
+    warranty: initialData?.warranty || '',
+    specs: initialData?.specs ? JSON.stringify(initialData.specs, null, 2) : '{}',
+    compatibility: initialData?.compatibility ? initialData.compatibility.join(', ') : ''
+  })
+
+  const handleSubmit = (e: any) => {
+    e.preventDefault()
+    const processedData = {
+      ...formData,
+      specs: formData.specs ? JSON.parse(formData.specs) : {},
+      compatibility: formData.compatibility ? formData.compatibility.split(',').map((s: string) => s.trim()) : []
+    }
+    onSubmit(processedData)
+  }
+
+  return (
+    <form onSubmit={handleSubmit} className="space-y-4">
+      <div className="grid grid-cols-2 gap-4">
+        <div className="space-y-2">
+          <Label htmlFor="itemType">Tipo</Label>
+          <Select 
+            value={formData.itemType} 
+            onValueChange={(value) => setFormData(prev => ({ ...prev, itemType: value }))}
+            disabled={isEditing}
+          >
+            <SelectTrigger>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="equipment">Equipamento</SelectItem>
+              <SelectItem value="supplies">Suprimento</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+
+        <div className="space-y-2">
+          <Label htmlFor="name">Nome</Label>
+          <Input
+            id="name"
+            value={formData.name}
+            onChange={(e) => setFormData(prev => ({ ...prev, name: e.target.value }))}
+            required
+          />
+        </div>
+
+        <div className="space-y-2">
+          <Label htmlFor="type">{formData.itemType === 'supplies' ? 'Categoria' : 'Tipo'}</Label>
+          <Input
+            id="type"
+            value={formData.itemType === 'supplies' ? formData.category : formData.type}
+            onChange={(e) => setFormData(prev => ({ 
+              ...prev, 
+              [formData.itemType === 'supplies' ? 'category' : 'type']: e.target.value 
+            }))}
+            required
+          />
+        </div>
+
+        <div className="space-y-2">
+          <Label htmlFor="status">Status</Label>
+          <Select 
+            value={formData.status} 
+            onValueChange={(value) => setFormData(prev => ({ ...prev, status: value }))}
+          >
+            <SelectTrigger>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="Ativo">Ativo</SelectItem>
+              <SelectItem value="Manutenção">Manutenção</SelectItem>
+              <SelectItem value="Inativo">Inativo</SelectItem>
+              {formData.itemType === 'supplies' && (
+                <>
+                  <SelectItem value="Disponível">Disponível</SelectItem>
+                  <SelectItem value="Estoque Baixo">Estoque Baixo</SelectItem>
+                  <SelectItem value="Sem Estoque">Sem Estoque</SelectItem>
+                </>
+              )}
+            </SelectContent>
+          </Select>
+        </div>
+
+        {formData.itemType === 'equipment' && (
+          <div className="space-y-2">
+            <Label htmlFor="user">Usuário</Label>
+            <Input
+              id="user"
+              value={formData.user}
+              onChange={(e) => setFormData(prev => ({ ...prev, user: e.target.value }))}
+            />
+          </div>
+        )}
+
+        {formData.itemType === 'supplies' && (
+          <div className="space-y-2">
+            <Label htmlFor="supplier">Fornecedor</Label>
+            <Input
+              id="supplier"
+              value={formData.supplier}
+              onChange={(e) => setFormData(prev => ({ ...prev, supplier: e.target.value }))}
+            />
+          </div>
+        )}
+
+        <div className="space-y-2">
+          <Label htmlFor="location">Local</Label>
+          <Input
+            id="location"
+            value={formData.location}
+            onChange={(e) => setFormData(prev => ({ ...prev, location: e.target.value }))}
+            required
+          />
+        </div>
+
+        {formData.itemType === 'supplies' && (
+          <>
+            <div className="space-y-2">
+              <Label htmlFor="stock">Estoque</Label>
+              <Input
+                id="stock"
+                type="number"
+                value={formData.stock}
+                onChange={(e) => setFormData(prev => ({ ...prev, stock: parseInt(e.target.value) || 0 }))}
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="minStock">Estoque Mínimo</Label>
+              <Input
+                id="minStock"
+                type="number"
+                value={formData.minStock}
+                onChange={(e) => setFormData(prev => ({ ...prev, minStock: parseInt(e.target.value) || 0 }))}
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="unitPrice">Preço Unitário</Label>
+              <Input
+                id="unitPrice"
+                value={formData.unitPrice}
+                onChange={(e) => setFormData(prev => ({ ...prev, unitPrice: e.target.value }))}
+                placeholder="R$ 0,00"
+              />
+            </div>
+          </>
+        )}
+
+        {formData.itemType === 'equipment' && (
+          <>
+            <div className="space-y-2">
+              <Label htmlFor="serialNumber">Número de Série</Label>
+              <Input
+                id="serialNumber"
+                value={formData.serialNumber}
+                onChange={(e) => setFormData(prev => ({ ...prev, serialNumber: e.target.value }))}
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="warranty">Garantia</Label>
+              <Input
+                id="warranty"
+                type="date"
+                value={formData.warranty}
+                onChange={(e) => setFormData(prev => ({ ...prev, warranty: e.target.value }))}
+              />
+            </div>
+          </>
+        )}
+      </div>
+
+      <div className="space-y-2">
+        <Label htmlFor="specs">Especificações (JSON)</Label>
+        <Textarea
+          id="specs"
+          value={formData.specs}
+          onChange={(e) => setFormData(prev => ({ ...prev, specs: e.target.value }))}
+          rows={4}
+          placeholder='{"processor": "Intel Core i7", "memory": "16GB"}'
+        />
+      </div>
+
+      <div className="space-y-2">
+        <Label htmlFor="compatibility">Compatibilidade (separado por vírgulas)</Label>
+        <Input
+          id="compatibility"
+          value={formData.compatibility}
+          onChange={(e) => setFormData(prev => ({ ...prev, compatibility: e.target.value }))}
+          placeholder="Windows, macOS, Linux"
+        />
+      </div>
+
+      <div className="flex justify-end gap-2 pt-4 border-t">
+        <Button type="button" variant="outline" onClick={onCancel}>
+          Cancelar
+        </Button>
+        <Button type="submit">
+          {isEditing ? 'Atualizar' : 'Criar'}
+        </Button>
+      </div>
+    </form>
   )
 }
 
