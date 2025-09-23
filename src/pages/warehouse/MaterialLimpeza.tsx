@@ -6,12 +6,13 @@ import {
   Filter,
   Search,
   Droplets,
-  Eye,
   Edit,
   Trash2,
   AlertTriangle,
   TrendingUp,
   TrendingDown,
+  CalendarClock,
+  Package,
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import {
@@ -33,6 +34,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useState, useEffect } from "react";
 import { api } from "@/lib/api";
 import { useAuth } from "@/contexts/AuthContext";
+import { format, differenceInDays, parseISO } from "date-fns";
 
 interface Material {
   id: number;
@@ -44,6 +46,7 @@ interface Material {
   quantidade_minima: number;
   valor_unitario?: string;
   codigo_interno?: string;
+  data_validade?: string;
   ativo: boolean;
   criadoEm: string;
   atualizadoEm?: string;
@@ -66,15 +69,14 @@ interface Movimentacao {
 
 const MaterialLimpeza = () => {
   const { toast } = useToast();
-  const { user } = useAuth();
   const [materials, setMaterials] = useState<Material[]>([]);
   const [movimentacoes, setMovimentacoes] = useState<Movimentacao[]>([]);
   const [loading, setLoading] = useState(true);
-  const [searchTerm, setSearchTerm] = useState("");
+  const [selectedMaterial, setSelectedMaterial] = useState<string>("all");
   const [showCreateDialog, setShowCreateDialog] = useState(false);
   const [showEditDialog, setShowEditDialog] = useState(false);
   const [showMovimentacaoDialog, setShowMovimentacaoDialog] = useState(false);
-  const [selectedMaterial, setSelectedMaterial] = useState<Material | null>(
+  const [selectedMaterialForEdit, setSelectedMaterialForEdit] = useState<Material | null>(
     null
   );
   const [formData, setFormData] = useState({
@@ -85,6 +87,7 @@ const MaterialLimpeza = () => {
     quantidade_minima: 0,
     valor_unitario: "",
     codigo_interno: "",
+    data_validade: "",
   });
   const [movimentacaoData, setMovimentacaoData] = useState({
     tipo: "ENTRADA" as "ENTRADA" | "SAIDA" | "AJUSTE",
@@ -138,16 +141,13 @@ const MaterialLimpeza = () => {
     try {
       await api.post("/api/almoxarifado/materiais", {
         ...formData,
+        data_validade: formData.data_validade || null,
         categoria: "MATERIAL_LIMPEZA",
       });
-      toast({
-        title: "Sucesso",
-        description: "Material criado com sucesso",
-      });
+      toast({ title: "Sucesso", description: "Material criado com sucesso" });
       setShowCreateDialog(false);
       resetForm();
       loadMaterials();
-      loadMovimentacoes();
     } catch (error: any) {
       toast({
         title: "Erro",
@@ -159,13 +159,12 @@ const MaterialLimpeza = () => {
 
   const handleEditMaterial = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedMaterial) return;
-
+    if (!selectedMaterialForEdit) return;
     try {
-      await api.put(
-        `/api/almoxarifado/materiais/${selectedMaterial.id}`,
-        formData
-      );
+      await api.put(`/api/almoxarifado/materiais/${selectedMaterialForEdit.id}`, {
+        ...formData,
+        data_validade: formData.data_validade || null,
+      });
       toast({
         title: "Sucesso",
         description: "Material atualizado com sucesso",
@@ -185,11 +184,10 @@ const MaterialLimpeza = () => {
 
   const handleMovimentacao = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedMaterial) return;
-
+    if (!selectedMaterialForEdit) return;
     try {
       await api.post("/api/almoxarifado/movimentacoes", {
-        material_id: selectedMaterial.id,
+        material_id: selectedMaterialForEdit.id,
         ...movimentacaoData,
       });
       toast({
@@ -212,13 +210,9 @@ const MaterialLimpeza = () => {
 
   const handleDeleteMaterial = async (material: Material) => {
     if (!confirm("Tem certeza que deseja remover este material?")) return;
-
     try {
       await api.delete(`/api/almoxarifado/materiais/${material.id}`);
-      toast({
-        title: "Sucesso",
-        description: "Material removido com sucesso",
-      });
+      toast({ title: "Sucesso", description: "Material removido com sucesso" });
       loadMaterials();
     } catch (error: any) {
       toast({
@@ -238,8 +232,9 @@ const MaterialLimpeza = () => {
       quantidade_minima: 0,
       valor_unitario: "",
       codigo_interno: "",
+      data_validade: "",
     });
-    setSelectedMaterial(null);
+    setSelectedMaterialForEdit(null);
   };
 
   const resetMovimentacaoForm = () => {
@@ -249,11 +244,11 @@ const MaterialLimpeza = () => {
       motivo: "",
       observacoes: "",
     });
-    setSelectedMaterial(null);
+    setSelectedMaterialForEdit(null);
   };
 
   const openEditDialog = (material: Material) => {
-    setSelectedMaterial(material);
+    setSelectedMaterialForEdit(material);
     setFormData({
       nome: material.nome,
       descricao: material.descricao || "",
@@ -262,37 +257,54 @@ const MaterialLimpeza = () => {
       quantidade_minima: material.quantidade_minima,
       valor_unitario: material.valor_unitario || "",
       codigo_interno: material.codigo_interno || "",
+      data_validade: material.data_validade
+        ? format(parseISO(material.data_validade), "yyyy-MM-dd")
+        : "",
     });
     setShowEditDialog(true);
   };
 
   const openMovimentacaoDialog = (material: Material) => {
-    setSelectedMaterial(material);
+    setSelectedMaterialForEdit(material);
     resetMovimentacaoForm();
     setShowMovimentacaoDialog(true);
   };
 
-  const filteredMaterials = (materials || []).filter(
-    (material) =>
-      material.nome.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      material.codigo_interno?.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  const getValidadeStatus = (dataValidade?: string) => {
+    if (!dataValidade) return null;
+    const diasParaVencer = differenceInDays(parseISO(dataValidade), new Date());
+    if (diasParaVencer < 0)
+      return {
+        label: "Vencido",
+        color: "bg-red-200 text-red-800",
+        iconColor: "text-red-600",
+      };
+    if (diasParaVencer <= 30)
+      return {
+        label: `Vence em ${diasParaVencer} dias`,
+        color: "bg-yellow-200 text-yellow-800",
+        iconColor: "text-yellow-600",
+      };
+    return null;
+  };
 
+  const filteredMaterials = (materials || []).filter((material) => {
+    if (selectedMaterial === "all") return true;
+    return material.id.toString() === selectedMaterial;
+  });
   const materiaisEstoqueBaixo = (materials || []).filter(
     (m) => m.quantidade_atual <= m.quantidade_minima
   );
 
-  if (loading) {
+  if (loading)
     return (
       <div className="flex items-center justify-center h-64">
         <div className="text-lg">Carregando...</div>
       </div>
     );
-  }
 
   return (
     <div className="space-y-6">
-      {/* Header */}
       <div className="flex justify-between items-center">
         <div>
           <h1 className="text-3xl font-bold">Material de Limpeza</h1>
@@ -306,7 +318,6 @@ const MaterialLimpeza = () => {
         </Button>
       </div>
 
-      {/* Stats Cards */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
@@ -319,7 +330,6 @@ const MaterialLimpeza = () => {
             <div className="text-2xl font-bold">{materials.length}</div>
           </CardContent>
         </Card>
-
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">Estoque Baixo</CardTitle>
@@ -331,7 +341,6 @@ const MaterialLimpeza = () => {
             </div>
           </CardContent>
         </Card>
-
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">Valor Total</CardTitle>
@@ -351,7 +360,6 @@ const MaterialLimpeza = () => {
             </div>
           </CardContent>
         </Card>
-
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">
@@ -373,16 +381,21 @@ const MaterialLimpeza = () => {
         </Card>
       </div>
 
-      {/* Search and Filters */}
       <div className="flex gap-4">
-        <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
-          <Input
-            placeholder="Buscar por nome ou código..."
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            className="pl-10"
-          />
+        <div className="flex-1">
+          <Select value={selectedMaterial} onValueChange={setSelectedMaterial}>
+            <SelectTrigger>
+              <SelectValue placeholder="Selecione um material" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Todos os materiais</SelectItem>
+              {(materials || []).map((material) => (
+                <SelectItem key={material.id} value={material.id.toString()}>
+                  {material.nome} - {material.codigo_interno}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
         <Button variant="outline">
           <Filter className="h-4 w-4 mr-2" />
@@ -390,68 +403,87 @@ const MaterialLimpeza = () => {
         </Button>
       </div>
 
-      {/* Materials Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        {filteredMaterials.map((material) => (
-          <Card key={material.id} className="hover:shadow-md transition-shadow">
-            <CardHeader>
-              <div className="flex justify-between items-start">
-                <div>
-                  <CardTitle className="text-lg">{material.nome}</CardTitle>
-                  <p className="text-sm text-muted-foreground">
-                    {material.codigo_interno}
-                  </p>
+        {filteredMaterials.map((material) => {
+          const validadeStatus = getValidadeStatus(material.data_validade);
+          return (
+            <Card
+              key={material.id}
+              className="hover:shadow-md transition-shadow flex flex-col"
+            >
+              <CardHeader>
+                <div className="flex justify-between items-start">
+                  <div>
+                    <CardTitle className="text-lg">{material.nome}</CardTitle>
+                    <p className="text-sm text-muted-foreground">
+                      {material.codigo_interno}
+                    </p>
+                  </div>
+                  <Badge
+                    variant={
+                      material.quantidade_atual <= material.quantidade_minima
+                        ? "destructive"
+                        : "default"
+                    }
+                  >
+                    {material.quantidade_atual <= material.quantidade_minima
+                      ? "Baixo"
+                      : "Normal"}
+                  </Badge>
                 </div>
-                <Badge
-                  variant={
-                    material.quantidade_atual <= material.quantidade_minima
-                      ? "destructive"
-                      : "default"
-                  }
-                >
-                  {material.quantidade_atual <= material.quantidade_minima
-                    ? "Baixo"
-                    : "Normal"}
-                </Badge>
-              </div>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-2">
-                <div className="flex justify-between">
-                  <span className="text-sm text-muted-foreground">
-                    Estoque:
-                  </span>
-                  <span className="font-medium">
-                    {material.quantidade_atual} {material.unidade_medida}
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-sm text-muted-foreground">Mínimo:</span>
-                  <span>
-                    {material.quantidade_minima} {material.unidade_medida}
-                  </span>
-                </div>
-                {material.valor_unitario && (
+              </CardHeader>
+              <CardContent className="flex-grow flex flex-col justify-between">
+                <div className="space-y-2 flex-grow">
                   <div className="flex justify-between">
                     <span className="text-sm text-muted-foreground">
-                      Valor Unit.:
+                      Estoque:
                     </span>
-                    <span>R$ {material.valor_unitario}</span>
+                    <span className="font-medium">
+                      {material.quantidade_atual} {material.unidade_medida}
+                    </span>
                   </div>
-                )}
-                <div className="flex gap-2 pt-2">
+                  <div className="flex justify-between">
+                    <span className="text-sm text-muted-foreground">
+                      Mínimo:
+                    </span>
+                    <span>
+                      {material.quantidade_minima} {material.unidade_medida}
+                    </span>
+                  </div>
+                  {material.valor_unitario && (
+                    <div className="flex justify-between">
+                      <span className="text-sm text-muted-foreground">
+                        Valor Unit.:
+                      </span>
+                      <span>R$ {material.valor_unitario}</span>
+                    </div>
+                  )}
+                  {validadeStatus && (
+                    <div
+                      className={`mt-2 flex items-center gap-2 p-2 rounded-md text-xs ${validadeStatus.color}`}
+                    >
+                      <CalendarClock
+                        className={`h-4 w-4 ${validadeStatus.iconColor}`}
+                      />
+                      <span>{validadeStatus.label}</span>
+                    </div>
+                  )}
+                </div>
+                <div className="flex flex-col sm:flex-row gap-2 pt-4">
                   <Button
                     size="sm"
                     variant="outline"
                     onClick={() => openMovimentacaoDialog(material)}
+                    className="flex-1"
                   >
-                    <Droplets className="h-3 w-3 mr-1" />
+                    <Package className="h-3 w-3 mr-1" />
                     Movimentar
                   </Button>
                   <Button
                     size="sm"
                     variant="outline"
                     onClick={() => openEditDialog(material)}
+                    className="flex-1"
                   >
                     <Edit className="h-3 w-3 mr-1" />
                     Editar
@@ -460,24 +492,24 @@ const MaterialLimpeza = () => {
                     size="sm"
                     variant="outline"
                     onClick={() => handleDeleteMaterial(material)}
+                    className="flex-1"
                   >
                     <Trash2 className="h-3 w-3 mr-1" />
                     Remover
                   </Button>
                 </div>
-              </div>
-            </CardContent>
-          </Card>
-        ))}
+              </CardContent>
+            </Card>
+          );
+        })}
       </div>
 
-      {/* Create Material Dialog */}
       <Dialog open={showCreateDialog} onOpenChange={setShowCreateDialog}>
         <DialogContent className="max-w-md">
           <DialogHeader>
             <DialogTitle>Novo Material de Limpeza</DialogTitle>
           </DialogHeader>
-          <form onSubmit={handleCreateMaterial} className="space-y-4">
+          <form onSubmit={handleCreateMaterial} className="space-y-4 pt-4">
             <div className="space-y-2">
               <Label htmlFor="nome">Nome *</Label>
               <Input
@@ -572,28 +604,41 @@ const MaterialLimpeza = () => {
                 />
               </div>
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="valor_unitario">Valor Unitário (R$)</Label>
-              <Input
-                id="valor_unitario"
-                value={formData.valor_unitario}
-                onChange={(e) =>
-                  setFormData((prev) => ({
-                    ...prev,
-                    valor_unitario: e.target.value,
-                  }))
-                }
-                placeholder="0.00"
-              />
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="valor_unitario">Valor Unitário (R$)</Label>
+                <Input
+                  id="valor_unitario"
+                  value={formData.valor_unitario}
+                  onChange={(e) =>
+                    setFormData((prev) => ({
+                      ...prev,
+                      valor_unitario: e.target.value,
+                    }))
+                  }
+                  placeholder="0.00"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="data_validade">Data de Validade</Label>
+                <Input
+                  id="data_validade"
+                  type="date"
+                  value={formData.data_validade}
+                  onChange={(e) =>
+                    setFormData((prev) => ({
+                      ...prev,
+                      data_validade: e.target.value,
+                    }))
+                  }
+                />
+              </div>
             </div>
             <div className="flex justify-end gap-2 pt-4 border-t">
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => {
-                  setShowCreateDialog(false);
-                  resetForm();
-                }}
+                onClick={() => setShowCreateDialog(false)}
               >
                 Cancelar
               </Button>
@@ -603,13 +648,12 @@ const MaterialLimpeza = () => {
         </DialogContent>
       </Dialog>
 
-      {/* Edit Material Dialog */}
       <Dialog open={showEditDialog} onOpenChange={setShowEditDialog}>
         <DialogContent className="max-w-md">
           <DialogHeader>
             <DialogTitle>Editar Material</DialogTitle>
           </DialogHeader>
-          <form onSubmit={handleEditMaterial} className="space-y-4">
+          <form onSubmit={handleEditMaterial} className="space-y-4 pt-4">
             <div className="space-y-2">
               <Label htmlFor="edit_nome">Nome *</Label>
               <Input
@@ -671,30 +715,46 @@ const MaterialLimpeza = () => {
                 />
               </div>
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="edit_quantidade_minima">Qtd. Mínima</Label>
-              <Input
-                id="edit_quantidade_minima"
-                type="number"
-                min="0"
-                value={formData.quantidade_minima}
-                onChange={(e) =>
-                  setFormData((prev) => ({
-                    ...prev,
-                    quantidade_minima: parseInt(e.target.value) || 0,
-                  }))
-                }
-              />
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="edit_quantidade_minima">Qtd. Mínima</Label>
+                <Input
+                  id="edit_quantidade_minima"
+                  type="number"
+                  min="0"
+                  value={formData.quantidade_minima}
+                  onChange={(e) =>
+                    setFormData((prev) => ({
+                      ...prev,
+                      quantidade_minima: parseInt(e.target.value) || 0,
+                    }))
+                  }
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="edit_valor_unitario">Valor Unitário (R$)</Label>
+                <Input
+                  id="edit_valor_unitario"
+                  value={formData.valor_unitario}
+                  onChange={(e) =>
+                    setFormData((prev) => ({
+                      ...prev,
+                      valor_unitario: e.target.value,
+                    }))
+                  }
+                />
+              </div>
             </div>
             <div className="space-y-2">
-              <Label htmlFor="edit_valor_unitario">Valor Unitário (R$)</Label>
+              <Label htmlFor="edit_data_validade">Data de Validade</Label>
               <Input
-                id="edit_valor_unitario"
-                value={formData.valor_unitario}
+                id="edit_data_validade"
+                type="date"
+                value={formData.data_validade}
                 onChange={(e) =>
                   setFormData((prev) => ({
                     ...prev,
-                    valor_unitario: e.target.value,
+                    data_validade: e.target.value,
                   }))
                 }
               />
@@ -703,10 +763,7 @@ const MaterialLimpeza = () => {
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => {
-                  setShowEditDialog(false);
-                  resetForm();
-                }}
+                onClick={() => setShowEditDialog(false)}
               >
                 Cancelar
               </Button>
@@ -716,7 +773,7 @@ const MaterialLimpeza = () => {
         </DialogContent>
       </Dialog>
 
-      {/* Movimentação Dialog */}
+      {/* Movimentação Dialog (continua igual) */}
       <Dialog
         open={showMovimentacaoDialog}
         onOpenChange={setShowMovimentacaoDialog}
@@ -724,15 +781,15 @@ const MaterialLimpeza = () => {
         <DialogContent className="max-w-md">
           <DialogHeader>
             <DialogTitle>
-              Movimentar Estoque - {selectedMaterial?.nome}
+              Movimentar Estoque - {selectedMaterialForEdit?.nome}
             </DialogTitle>
           </DialogHeader>
           <div className="mb-4 p-3 bg-muted rounded-lg">
             <p className="text-sm">
               Estoque atual:{" "}
               <span className="font-bold">
-                {selectedMaterial?.quantidade_atual}{" "}
-                {selectedMaterial?.unidade_medida}
+                {selectedMaterialForEdit?.quantidade_atual}{" "}
+                {selectedMaterialForEdit?.unidade_medida}
               </span>
             </p>
           </div>
@@ -819,4 +876,4 @@ const MaterialLimpeza = () => {
   );
 };
 
-export { MaterialLimpeza };
+export default MaterialLimpeza;

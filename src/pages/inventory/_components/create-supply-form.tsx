@@ -37,7 +37,7 @@ export function CreateSupplyForm({
   const [newCompatibility, setNewCompatibility] = useState("");
   const [formData, setFormData] = useState({
     name: "",
-    category: "Toner" as const,
+    category: "TONER" as const,
     brand: "",
     model: "",
     currentStock: 0,
@@ -77,7 +77,7 @@ export function CreateSupplyForm({
       // Reset form
       setFormData({
         name: "",
-        category: "Toner",
+        category: "TONER",
         brand: "",
         model: "",
         currentStock: 0,
@@ -142,12 +142,13 @@ export function CreateSupplyForm({
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="Toner">Toner</SelectItem>
-                  <SelectItem value="Cartucho">Cartucho</SelectItem>
-                  <SelectItem value="Papel">Papel</SelectItem>
-                  <SelectItem value="Cabo">Cabo</SelectItem>
-                  <SelectItem value="Acessório">Acessório</SelectItem>
-                  <SelectItem value="Outros">Outros</SelectItem>
+                  <SelectItem value="TONER">Toner</SelectItem>
+                  <SelectItem value="CARTUCHO">Cartucho</SelectItem>
+                  <SelectItem value="CABO">Cabo</SelectItem>
+                  <SelectItem value="MEMORIA">Memória</SelectItem>
+                  <SelectItem value="HD">HD</SelectItem>
+                  <SelectItem value="SSD">SSD</SelectItem>
+                  <SelectItem value="OUTRO">Outros</SelectItem>
                 </SelectContent>
               </Select>
             </div>

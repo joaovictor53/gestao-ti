@@ -1,6 +1,5 @@
 import type React from "react";
-
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -20,8 +19,11 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Plus } from "lucide-react";
-import { useEquipmentActions } from "@/actions/equipment-actions";
+import { useCreateEquipment } from "@/hooks/use-equipments"; // Importado o hook correto
 import { useUserActions } from "@/actions/user-actions";
+import { useMarcas } from "@/hooks/use-marcas";
+import { useModelos } from "@/hooks/use-modelos";
+import type { EquipmentCreate } from "@/lib/api";
 
 interface CreateEquipmentFormProps {
   onSuccess?: () => void;
@@ -33,103 +35,101 @@ export function CreateEquipmentForm({
   trigger,
 }: CreateEquipmentFormProps) {
   const [open, setOpen] = useState(false);
-  const { createEquipment } = useEquipmentActions();
+  // Usa o hook de mutação do React Query
+  const createEquipmentMutation = useCreateEquipment();
   const { users } = useUserActions();
+  const { data: marcas = [] } = useMarcas(true);
+  const { data: modelos = [] } = useModelos(undefined, true);
+
   const [formData, setFormData] = useState({
     type: "",
     name: "",
-    brand: "",
-    model: "",
+    marca_id: "",
+    modelo_id: "",
+    codigo_patrimonio: "",
     serialNumber: "",
     user: "",
     userId: "",
     location: "",
     purchaseDate: "",
-    status: "Ativo" as const,
+    status: "ATIVO" as const, // Alterado para o valor do enum do backend
     notes: "",
+    manutencao_preventiva_dias: "",
+    proxima_manutencao: "",
   });
+
+  const modelosFiltrados = modelos.filter((modelo) =>
+    formData.marca_id ? modelo.marca_id === parseInt(formData.marca_id) : false
+  );
+
+  useEffect(() => {
+    if (formData.marca_id) {
+      setFormData((prev) => ({ ...prev, modelo_id: "" }));
+    }
+  }, [formData.marca_id]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    
-    // Validação de campos obrigatórios
+
     if (!formData.name.trim()) {
       alert("Nome do equipamento é obrigatório");
       return;
     }
-    
+
     if (!formData.type) {
       alert("Tipo do equipamento é obrigatório");
       return;
     }
-    
-    try {
-      // Mapear tipos do frontend para os enums do backend
-      const tipoMapping: { [key: string]: string } = {
-        "Computador": "DESKTOP",
-        "Notebook": "NOTEBOOK", 
-        "Celular": "OUTRO",
-        "Tablet": "OUTRO",
-        "Impressora": "IMPRESSORA",
-        "Monitor": "MONITOR",
-        "Servidor": "SERVIDOR",
-        "Outros": "OUTRO"
-      };
 
-      // Mapear status do frontend para os enums do backend
-      const statusMapping: { [key: string]: string } = {
-        "Ativo": "ATIVO",
-        "Manutenção": "MANUTENCAO",
-        "Inativo": "INATIVO"
-      };
+    const payload: EquipmentCreate = {
+      nome: formData.name,
+      descricao: formData.notes || undefined,
+      tipo: formData.type,
+      marca_id: formData.marca_id ? parseInt(formData.marca_id) : undefined,
+      modelo_id: formData.modelo_id ? parseInt(formData.modelo_id) : undefined,
+      numero_serie: formData.serialNumber || undefined,
+      status: formData.status,
+      localizacao: formData.location || undefined,
+      departamento_id: 1,
+      usuario_responsavel_id: formData.userId
+        ? parseInt(formData.userId)
+        : undefined,
+      data_aquisicao: formData.purchaseDate || undefined,
+      valor_aquisicao: "0.00",
+      garantia_ate: undefined,
+      observacoes: formData.notes || undefined,
+      intervalo_manutencao_dias: formData.manutencao_preventiva_dias
+        ? parseInt(formData.manutencao_preventiva_dias)
+        : undefined,
+      proxima_manutencao: formData.proxima_manutencao || undefined,
+    };
 
-      // Mapear dados do formulário para o formato esperado pelo service
-      const equipmentData = {
-        nome: formData.name,
-        descricao: `${formData.brand} ${formData.model}`.trim(),
-        tipo: tipoMapping[formData.type] || "OUTRO",
-        marca: formData.brand || null,
-        modelo: formData.model || null,
-        numero_serie: formData.serialNumber || null,
-        patrimonio: null, // Campo opcional
-        status: statusMapping[formData.status] || "ATIVO",
-        localizacao: formData.location || null,
-        departamento_id: 1, // Valor padrão
-        usuario_responsavel_id: formData.userId
-          ? parseInt(formData.userId)
-          : null,
-        data_aquisicao: formData.purchaseDate ? new Date(formData.purchaseDate).toISOString() : null,
-        valor_aquisicao: "0.00", // Valor padrão
-        garantia_ate: null,
-        observacoes: formData.notes || null,
-        ativo: true,
-      };
-
-      console.log('Dados enviados para o backend:', equipmentData);
-      await createEquipment(equipmentData);
-
-      // Reset form
-      setFormData({
-        type: "",
-        name: "",
-        brand: "",
-        model: "",
-        serialNumber: "",
-        user: "",
-        userId: "",
-        location: "",
-        purchaseDate: "",
-        status: "Ativo",
-        notes: "",
-      });
-
-      setOpen(false);
-      onSuccess?.();
-    } catch (error) {
-      console.error("Erro ao criar equipamento:", error);
-      // Aqui você pode adicionar uma notificação de erro para o usuário
-      alert("Erro ao criar equipamento. Verifique os dados e tente novamente.");
-    }
+    // Chama o hook de mutação
+    createEquipmentMutation.mutate(payload, {
+      onSuccess: () => {
+        setFormData({
+          type: "",
+          name: "",
+          marca_id: "",
+          modelo_id: "",
+          codigo_patrimonio: "",
+          serialNumber: "",
+          user: "",
+          userId: "",
+          location: "",
+          purchaseDate: "",
+          status: "ATIVO",
+          notes: "",
+          manutencao_preventiva_dias: "",
+          proxima_manutencao: "",
+        });
+        setOpen(false);
+        onSuccess?.();
+      },
+      onError: (error) => {
+        console.error("Erro ao criar equipamento:", error);
+      },
+    });
   };
 
   return (
@@ -160,12 +160,12 @@ export function CreateEquipmentForm({
                   <SelectValue placeholder="Selecione o tipo" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="Computador">Computador (Desktop)</SelectItem>
-                  <SelectItem value="Notebook">Notebook</SelectItem>
-                  <SelectItem value="Impressora">Impressora</SelectItem>
-                  <SelectItem value="Monitor">Monitor</SelectItem>
-                  <SelectItem value="Servidor">Servidor</SelectItem>
-                  <SelectItem value="Outros">Outros</SelectItem>
+                  <SelectItem value="DESKTOP">Computador (Desktop)</SelectItem>
+                  <SelectItem value="NOTEBOOK">Notebook</SelectItem>
+                  <SelectItem value="IMPRESSORA">Impressora</SelectItem>
+                  <SelectItem value="MONITOR">Monitor</SelectItem>
+                  <SelectItem value="SERVIDOR">Servidor</SelectItem>
+                  <SelectItem value="OUTRO">Outros</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -181,9 +181,9 @@ export function CreateEquipmentForm({
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="Ativo">Ativo</SelectItem>
-                  <SelectItem value="Manutenção">Manutenção</SelectItem>
-                  <SelectItem value="Inativo">Inativo</SelectItem>
+                  <SelectItem value="ATIVO">Ativo</SelectItem>
+                  <SelectItem value="MANUTENCAO">Manutenção</SelectItem>
+                  <SelectItem value="INATIVO">Inativo</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -204,28 +204,51 @@ export function CreateEquipmentForm({
 
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <Label htmlFor="brand">Marca</Label>
-              <Input
-                id="brand"
-                value={formData.brand}
-                onChange={(e) =>
-                  setFormData((prev) => ({ ...prev, brand: e.target.value }))
+              <Label htmlFor="marca">Marca</Label>
+              <Select
+                value={formData.marca_id}
+                onValueChange={(value) =>
+                  setFormData((prev) => ({ ...prev, marca_id: value }))
                 }
-                placeholder="Ex: Dell"
-                required
-              />
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Selecione uma marca" />
+                </SelectTrigger>
+                <SelectContent>
+                  {marcas.map((marca) => (
+                    <SelectItem key={marca.id} value={marca.id.toString()}>
+                      {marca.nome}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
             <div>
-              <Label htmlFor="model">Modelo</Label>
-              <Input
-                id="model"
-                value={formData.model}
-                onChange={(e) =>
-                  setFormData((prev) => ({ ...prev, model: e.target.value }))
+              <Label htmlFor="modelo">Modelo</Label>
+              <Select
+                value={formData.modelo_id}
+                onValueChange={(value) =>
+                  setFormData((prev) => ({ ...prev, modelo_id: value }))
                 }
-                placeholder="Ex: OptiPlex 7090"
-                required
-              />
+                disabled={!formData.marca_id}
+              >
+                <SelectTrigger>
+                  <SelectValue
+                    placeholder={
+                      formData.marca_id
+                        ? "Selecione um modelo"
+                        : "Selecione uma marca primeiro"
+                    }
+                  />
+                </SelectTrigger>
+                <SelectContent>
+                  {modelosFiltrados.map((modelo) => (
+                    <SelectItem key={modelo.id} value={modelo.id.toString()}>
+                      {modelo.nome}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
           </div>
 
@@ -300,6 +323,41 @@ export function CreateEquipmentForm({
               }
               required
             />
+          </div>
+
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <Label htmlFor="manutencao_preventiva_dias">
+                Manutenção Preventiva (dias)
+              </Label>
+              <Input
+                id="manutencao_preventiva_dias"
+                type="number"
+                value={formData.manutencao_preventiva_dias}
+                onChange={(e) =>
+                  setFormData((prev) => ({
+                    ...prev,
+                    manutencao_preventiva_dias: e.target.value,
+                  }))
+                }
+                placeholder="Ex: 90"
+                min="1"
+              />
+            </div>
+            <div>
+              <Label htmlFor="proxima_manutencao">Próxima Manutenção</Label>
+              <Input
+                id="proxima_manutencao"
+                type="date"
+                value={formData.proxima_manutencao}
+                onChange={(e) =>
+                  setFormData((prev) => ({
+                    ...prev,
+                    proxima_manutencao: e.target.value,
+                  }))
+                }
+              />
+            </div>
           </div>
 
           <div>

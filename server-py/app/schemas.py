@@ -1,6 +1,6 @@
-from pydantic import BaseModel, Field, EmailStr
+from pydantic import BaseModel, Field, EmailStr, field_validator
 from typing import Optional, List, TYPE_CHECKING
-from datetime import datetime
+from datetime import datetime, date
 
 # Schemas para Autenticação
 class LoginRequest(BaseModel):
@@ -220,6 +220,7 @@ class MaterialAlmoxarifadoBase(BaseModel):
     quantidade_minima: int = Field(ge=0, default=0)
     valor_unitario: Optional[str] = None
     codigo_interno: Optional[str] = Field(default=None, max_length=50)
+    data_validade: Optional[date] = None
     ativo: Optional[bool] = Field(default=True)
 
 class MaterialAlmoxarifadoCreate(MaterialAlmoxarifadoBase):
@@ -232,6 +233,7 @@ class MaterialAlmoxarifadoUpdate(BaseModel):
     quantidade_minima: Optional[int] = Field(default=None, ge=0)
     valor_unitario: Optional[str] = None
     codigo_interno: Optional[str] = Field(default=None, max_length=50)
+    data_validade: Optional[date] = None
     ativo: Optional[bool] = None
 
 class MaterialAlmoxarifadoOut(MaterialAlmoxarifadoBase):
@@ -265,25 +267,53 @@ class MovimentacaoAlmoxarifadoOut(MovimentacaoAlmoxarifadoBase):
     class Config:
         from_attributes = True
 
-# Schemas para Inventário - Equipamentos
+# Schemas para Inventário - Marcas
+class MarcaBase(BaseModel):
+    nome: str = Field(min_length=2, max_length=100)
+    descricao: Optional[str] = None
+
+class MarcaCreate(MarcaBase):
+    pass
+
+class MarcaUpdate(MarcaBase):
+    nome: Optional[str] = None
+    descricao: Optional[str] = None
+
+class MarcaOut(MarcaBase):
+    id: int
+    class Config:
+        from_attributes = True
+
+class ModeloBase(BaseModel):
+    nome: str = Field(min_length=2, max_length=100)
+    marca_id: int
+
+class ModeloCreate(ModeloBase):
+    pass
+
+class ModeloUpdate(ModeloBase):
+    nome: Optional[str] = None
+    marca_id: Optional[int] = None
+
+class ModeloOut(ModeloBase):
+    id: int
+    marca: MarcaOut # Inclui os dados da marca
+    class Config:
+        from_attributes = True
+
 class EquipamentoBase(BaseModel):
     nome: str = Field(max_length=200)
     descricao: Optional[str] = None
-    tipo: str = Field(description="DESKTOP, NOTEBOOK, IMPRESSORA, etc.")
-    marca: Optional[str] = Field(max_length=100, default=None)
-    modelo: Optional[str] = Field(max_length=100, default=None)
+    tipo: str
+    modelo_id: Optional[int] = None
     numero_serie: Optional[str] = Field(max_length=100, default=None)
-    patrimonio: Optional[str] = Field(max_length=50, default=None)
-    status: str = Field(description="ATIVO, INATIVO ou MANUTENCAO", default="ATIVO")
+    status: str
     localizacao: Optional[str] = Field(max_length=200, default=None)
-    departamento_id: Optional[int] = None
-    usuario_responsavel_id: Optional[int] = None
-    data_aquisicao: Optional[datetime] = None
-    valor_aquisicao: Optional[str] = Field(max_length=20, default=None)
-    garantia_ate: Optional[datetime] = None
+    data_aquisicao: Optional[date] = None
     observacoes: Optional[str] = None
-    ativo: bool = True
-
+    data_ultima_manutencao: Optional[date] = None
+    periodicidade_manutencao_meses: Optional[int] = None
+    
 class EquipamentoCreate(EquipamentoBase):
     pass
 
@@ -291,27 +321,27 @@ class EquipamentoUpdate(BaseModel):
     nome: Optional[str] = Field(max_length=200, default=None)
     descricao: Optional[str] = None
     tipo: Optional[str] = None
-    marca: Optional[str] = Field(max_length=100, default=None)
-    modelo: Optional[str] = Field(max_length=100, default=None)
+    modelo_id: Optional[int] = None
     numero_serie: Optional[str] = Field(max_length=100, default=None)
-    patrimonio: Optional[str] = Field(max_length=50, default=None)
     status: Optional[str] = None
     localizacao: Optional[str] = Field(max_length=200, default=None)
-    departamento_id: Optional[int] = None
-    usuario_responsavel_id: Optional[int] = None
-    data_aquisicao: Optional[datetime] = None
-    valor_aquisicao: Optional[str] = Field(max_length=20, default=None)
-    garantia_ate: Optional[datetime] = None
+    data_aquisicao: Optional[date] = None
     observacoes: Optional[str] = None
-    ativo: Optional[bool] = None
-
+    data_ultima_manutencao: Optional[date] = None
+    periodicidade_manutencao_meses: Optional[int] = None
+    
 class EquipamentoOut(EquipamentoBase):
     id: int
-    criadoEm: datetime
-    atualizadoEm: Optional[datetime]
-    departamento: Optional[DepartamentoOut] = None
-    usuario_responsavel: Optional[UsuarioOut] = None
-
+    patrimonio: Optional[str] = None
+    modelo: Optional[ModeloOut] = None # Retorna o objeto completo do modelo
+    
+    @field_validator('data_aquisicao', 'data_ultima_manutencao', mode='before')
+    @classmethod
+    def convert_datetime_to_date(cls, v):
+        if isinstance(v, datetime):
+            return v.date()
+        return v
+    
     class Config:
         from_attributes = True
 
@@ -405,6 +435,49 @@ class ManutencaoEquipamentoOut(ManutencaoEquipamentoBase):
     criadoEm: datetime
     equipamento: Optional[EquipamentoOut] = None
     tecnico_responsavel: Optional[UsuarioOut] = None
+
+    class Config:
+        from_attributes = True
+
+# Schemas para Requisições de Almoxarifado
+class RequisicaoItemBase(BaseModel):
+    material_id: int
+    quantidade_solicitada: int = Field(gt=0)
+
+class RequisicaoItemCreate(RequisicaoItemBase):
+    pass
+
+class RequisicaoItemOut(RequisicaoItemBase):
+    id: int
+    requisicao_id: int
+    material: Optional[MaterialAlmoxarifadoOut] = None
+
+    class Config:
+        from_attributes = True
+
+class RequisicaoBase(BaseModel):
+    departamento_id: int
+    justificativa: Optional[str] = None
+
+class RequisicaoCreate(RequisicaoBase):
+    itens: List[RequisicaoItemCreate] = Field(min_length=1)
+
+class RequisicaoUpdate(BaseModel):
+    justificativa: Optional[str] = None
+    motivo_rejeicao: Optional[str] = None
+
+class RequisicaoOut(RequisicaoBase):
+    id: int
+    solicitante_id: int
+    aprovador_id: Optional[int] = None
+    status: str
+    motivo_rejeicao: Optional[str] = None
+    criadoEm: datetime
+    atualizadoEm: Optional[datetime] = None
+    solicitante: Optional[UsuarioOut] = None
+    aprovador: Optional[UsuarioOut] = None
+    departamento: Optional[DepartamentoOut] = None
+    itens: List[RequisicaoItemOut] = []
 
     class Config:
         from_attributes = True

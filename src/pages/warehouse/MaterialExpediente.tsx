@@ -6,12 +6,12 @@ import {
   Filter,
   Search,
   Package,
-  Eye,
   Edit,
   Trash2,
   AlertTriangle,
   TrendingUp,
   TrendingDown,
+  CalendarClock,
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import {
@@ -33,6 +33,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useState, useEffect } from "react";
 import { api } from "@/lib/api";
 import { useAuth } from "@/contexts/AuthContext";
+import { format, differenceInDays, parseISO } from "date-fns";
 
 interface Material {
   id: number;
@@ -44,6 +45,7 @@ interface Material {
   quantidade_minima: number;
   valor_unitario?: string;
   codigo_interno?: string;
+  data_validade?: string;
   ativo: boolean;
   criadoEm: string;
   atualizadoEm?: string;
@@ -70,13 +72,11 @@ const MaterialExpediente = () => {
   const [materials, setMaterials] = useState<Material[]>([]);
   const [movimentacoes, setMovimentacoes] = useState<Movimentacao[]>([]);
   const [loading, setLoading] = useState(true);
-  const [searchTerm, setSearchTerm] = useState("");
+  const [selectedMaterial, setSelectedMaterial] = useState<string>("all");
   const [showCreateDialog, setShowCreateDialog] = useState(false);
   const [showEditDialog, setShowEditDialog] = useState(false);
   const [showMovimentacaoDialog, setShowMovimentacaoDialog] = useState(false);
-  const [selectedMaterial, setSelectedMaterial] = useState<Material | null>(
-    null
-  );
+  const [selectedMaterialForEdit, setSelectedMaterialForEdit] = useState<Material | null>(null);
   const [formData, setFormData] = useState({
     nome: "",
     descricao: "",
@@ -85,6 +85,7 @@ const MaterialExpediente = () => {
     quantidade_minima: 0,
     valor_unitario: "",
     codigo_interno: "",
+    data_validade: "",
   });
   const [movimentacaoData, setMovimentacaoData] = useState({
     tipo: "ENTRADA" as "ENTRADA" | "SAIDA" | "AJUSTE",
@@ -139,6 +140,7 @@ const MaterialExpediente = () => {
     try {
       await api.post("/api/almoxarifado/materiais", {
         ...formData,
+        data_validade: formData.data_validade || null,
         categoria: "MATERIAL_EXPEDIENTE",
       });
       toast({
@@ -160,13 +162,12 @@ const MaterialExpediente = () => {
 
   const handleEditMaterial = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedMaterial) return;
-
+    if (!selectedMaterialForEdit) return;
     try {
-      await api.put(
-        `/api/almoxarifado/materiais/${selectedMaterial.id}`,
-        formData
-      );
+      await api.put(`/api/almoxarifado/materiais/${selectedMaterialForEdit.id}`, {
+        ...formData,
+        data_validade: formData.data_validade || null,
+      });
       toast({
         title: "Sucesso",
         description: "Material atualizado com sucesso",
@@ -177,8 +178,7 @@ const MaterialExpediente = () => {
     } catch (error: any) {
       toast({
         title: "Erro",
-        description:
-          error.response?.data?.detail || "Erro ao atualizar material",
+        description: error.response?.data?.detail || "Erro ao atualizar material",
         variant: "destructive",
       });
     }
@@ -186,11 +186,10 @@ const MaterialExpediente = () => {
 
   const handleMovimentacao = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedMaterial) return;
-
+    if (!selectedMaterialForEdit) return;
     try {
       await api.post("/api/almoxarifado/movimentacoes", {
-        material_id: selectedMaterial.id,
+        material_id: selectedMaterialForEdit.id,
         ...movimentacaoData,
       });
       toast({
@@ -204,8 +203,7 @@ const MaterialExpediente = () => {
     } catch (error: any) {
       toast({
         title: "Erro",
-        description:
-          error.response?.data?.detail || "Erro ao registrar movimentação",
+        description: error.response?.data?.detail || "Erro ao registrar movimentação",
         variant: "destructive",
       });
     }
@@ -239,8 +237,9 @@ const MaterialExpediente = () => {
       quantidade_minima: 0,
       valor_unitario: "",
       codigo_interno: "",
+      data_validade: "",
     });
-    setSelectedMaterial(null);
+    setSelectedMaterialForEdit(null);
   };
 
   const resetMovimentacaoForm = () => {
@@ -250,11 +249,11 @@ const MaterialExpediente = () => {
       motivo: "",
       observacoes: "",
     });
-    setSelectedMaterial(null);
+    setSelectedMaterialForEdit(null);
   };
 
   const openEditDialog = (material: Material) => {
-    setSelectedMaterial(material);
+    setSelectedMaterialForEdit(material);
     setFormData({
       nome: material.nome,
       descricao: material.descricao || "",
@@ -263,21 +262,40 @@ const MaterialExpediente = () => {
       quantidade_minima: material.quantidade_minima,
       valor_unitario: material.valor_unitario || "",
       codigo_interno: material.codigo_interno || "",
+      data_validade: material.data_validade
+        ? new Date(material.data_validade).toISOString().split("T")[0]
+        : "",
     });
     setShowEditDialog(true);
   };
 
   const openMovimentacaoDialog = (material: Material) => {
-    setSelectedMaterial(material);
-    resetMovimentacaoForm();
+    setSelectedMaterialForEdit(material);
     setShowMovimentacaoDialog(true);
   };
 
-  const filteredMaterials = (materials || []).filter(
-    (material) =>
-      material.nome.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      material.codigo_interno?.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  const getValidadeStatus = (dataValidade?: string) => {
+    if (!dataValidade) return null;
+    const diasParaVencer = differenceInDays(parseISO(dataValidade), new Date());
+    if (diasParaVencer < 0)
+      return {
+        label: "Vencido",
+        color: "bg-red-200 text-red-800",
+        iconColor: "text-red-600",
+      };
+    if (diasParaVencer <= 30)
+      return {
+        label: `Vence em ${diasParaVencer} dias`,
+        color: "bg-yellow-200 text-yellow-800",
+        iconColor: "text-yellow-600",
+      };
+    return null;
+  };
+
+  const filteredMaterials = (materials || []).filter((material) => {
+    if (selectedMaterial === "all") return true;
+    return material.id.toString() === selectedMaterial;
+  });
 
   const materiaisEstoqueBaixo = (materials || []).filter(
     (m) => m.quantidade_atual <= m.quantidade_minima
@@ -311,9 +329,7 @@ const MaterialExpediente = () => {
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">
-              Total de Materiais
-            </CardTitle>
+            <CardTitle className="text-sm font-medium">Total de Materiais</CardTitle>
             <Package className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
@@ -344,8 +360,7 @@ const MaterialExpediente = () => {
               {materials
                 .reduce(
                   (acc, m) =>
-                    acc +
-                    parseFloat(m.valor_unitario || "0") * m.quantidade_atual,
+                    acc + parseFloat(m.valor_unitario || "0") * m.quantidade_atual,
                   0
                 )
                 .toFixed(2)}
@@ -355,35 +370,36 @@ const MaterialExpediente = () => {
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">
-              Movimentações Hoje
-            </CardTitle>
+            <CardTitle className="text-sm font-medium">Movimentações Hoje</CardTitle>
             <TrendingDown className="h-4 w-4 text-blue-500" />
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">
-              {
-                (movimentacoes || []).filter(
-                  (m) =>
-                    new Date(m.criadoEm).toDateString() ===
-                    new Date().toDateString()
-                ).length
-              }
+              {movimentacoes.filter(
+                (m) =>
+                  new Date(m.criadoEm).toDateString() === new Date().toDateString()
+              ).length}
             </div>
           </CardContent>
         </Card>
       </div>
 
-      {/* Search and Filters */}
+      {/* Material Selection and Filters */}
       <div className="flex gap-4">
-        <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
-          <Input
-            placeholder="Buscar por nome ou código..."
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            className="pl-10"
-          />
+        <div className="flex-1">
+          <Select value={selectedMaterial} onValueChange={setSelectedMaterial}>
+            <SelectTrigger className="w-full">
+              <SelectValue placeholder="Selecione um material" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Todos os materiais</SelectItem>
+              {(materials || []).map((material) => (
+                <SelectItem key={material.id} value={material.id.toString()}>
+                  {material.nome} - {material.codigo_interno}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
         <Button variant="outline">
           <Filter className="h-4 w-4 mr-2" />
@@ -393,58 +409,60 @@ const MaterialExpediente = () => {
 
       {/* Materials Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        {filteredMaterials.map((material) => (
-          <Card key={material.id} className="hover:shadow-md transition-shadow">
-            <CardHeader>
-              <div className="flex justify-between items-start">
-                <div>
-                  <CardTitle className="text-lg">{material.nome}</CardTitle>
-                  <p className="text-sm text-muted-foreground">
-                    {material.codigo_interno}
-                  </p>
+        {filteredMaterials.map((material) => {
+          const validadeStatus = getValidadeStatus(material.data_validade);
+          return (
+            <Card key={material.id} className="hover:shadow-md transition-shadow">
+              <CardHeader>
+                <div className="flex justify-between items-start">
+                  <div>
+                    <CardTitle className="text-lg">{material.nome}</CardTitle>
+                    <p className="text-sm text-muted-foreground">
+                      {material.codigo_interno}
+                    </p>
+                  </div>
+                  <Badge
+                    variant={
+                      material.quantidade_atual <= material.quantidade_minima
+                        ? "destructive"
+                        : "default"
+                    }
+                  >
+                    {material.quantidade_atual <= material.quantidade_minima
+                      ? "Baixo"
+                      : "Normal"}
+                  </Badge>
                 </div>
-                <Badge
-                  variant={
-                    material.quantidade_atual <= material.quantidade_minima
-                      ? "destructive"
-                      : "default"
-                  }
-                >
-                  {material.quantidade_atual <= material.quantidade_minima
-                    ? "Baixo"
-                    : "Normal"}
-                </Badge>
-              </div>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-2">
-                <div className="flex justify-between">
-                  <span className="text-sm text-muted-foreground">
-                    Estoque:
-                  </span>
-                  <span className="font-medium">
-                    {material.quantidade_atual} {material.unidade_medida}
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-sm text-muted-foreground">Mínimo:</span>
-                  <span>
-                    {material.quantidade_minima} {material.unidade_medida}
-                  </span>
-                </div>
-                {material.valor_unitario && (
-                  <div className="flex justify-between">
-                    <span className="text-sm text-muted-foreground">
-                      Valor Unit.:
-                    </span>
-                    <span>R$ {material.valor_unitario}</span>
+                {validadeStatus && (
+                  <div className={`flex items-center gap-2 p-2 rounded-md text-xs ${validadeStatus.color}`}>
+                    <CalendarClock className={`h-4 w-4 ${validadeStatus.iconColor}`} />
+                    {validadeStatus.label}
                   </div>
                 )}
-                <div className="flex gap-2 pt-2">
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-2">
+                  <div className="flex justify-between">
+                    <span className="text-sm text-muted-foreground">Estoque:</span>
+                    <span>{material.quantidade_atual} {material.unidade_medida}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-sm text-muted-foreground">Mínimo:</span>
+                    <span>{material.quantidade_minima} {material.unidade_medida}</span>
+                  </div>
+                  {material.valor_unitario && (
+                    <div className="flex justify-between">
+                      <span className="text-sm text-muted-foreground">Valor Unit.:</span>
+                      <span>R$ {material.valor_unitario}</span>
+                    </div>
+                  )}
+                </div>
+                <div className="flex gap-2 mt-4">
                   <Button
                     size="sm"
                     variant="outline"
                     onClick={() => openMovimentacaoDialog(material)}
+                    className="flex-1"
                   >
                     <Package className="h-3 w-3 mr-1" />
                     Movimentar
@@ -453,6 +471,7 @@ const MaterialExpediente = () => {
                     size="sm"
                     variant="outline"
                     onClick={() => openEditDialog(material)}
+                    className="flex-1"
                   >
                     <Edit className="h-3 w-3 mr-1" />
                     Editar
@@ -461,15 +480,16 @@ const MaterialExpediente = () => {
                     size="sm"
                     variant="outline"
                     onClick={() => handleDeleteMaterial(material)}
+                    className="flex-1"
                   >
                     <Trash2 className="h-3 w-3 mr-1" />
                     Remover
                   </Button>
                 </div>
-              </div>
-            </CardContent>
-          </Card>
-        ))}
+              </CardContent>
+            </Card>
+          );
+        })}
       </div>
 
       {/* Create Material Dialog */}
@@ -496,10 +516,7 @@ const MaterialExpediente = () => {
                 id="descricao"
                 value={formData.descricao}
                 onChange={(e) =>
-                  setFormData((prev) => ({
-                    ...prev,
-                    descricao: e.target.value,
-                  }))
+                  setFormData((prev) => ({ ...prev, descricao: e.target.value }))
                 }
                 rows={2}
               />
@@ -517,11 +534,11 @@ const MaterialExpediente = () => {
                     <SelectValue placeholder="Selecione" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="unidade">Unidade</SelectItem>
-                    <SelectItem value="caixa">Caixa</SelectItem>
-                    <SelectItem value="pacote">Pacote</SelectItem>
-                    <SelectItem value="resma">Resma</SelectItem>
-                    <SelectItem value="kit">Kit</SelectItem>
+                    <SelectItem value="UN">Unidade</SelectItem>
+                    <SelectItem value="CX">Caixa</SelectItem>
+                    <SelectItem value="PC">Pacote</SelectItem>
+                    <SelectItem value="RL">Rolo</SelectItem>
+                    <SelectItem value="KG">Quilograma</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
@@ -572,19 +589,37 @@ const MaterialExpediente = () => {
                 />
               </div>
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="valor_unitario">Valor Unitário (R$)</Label>
-              <Input
-                id="valor_unitario"
-                value={formData.valor_unitario}
-                onChange={(e) =>
-                  setFormData((prev) => ({
-                    ...prev,
-                    valor_unitario: e.target.value,
-                  }))
-                }
-                placeholder="0.00"
-              />
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="valor_unitario">Valor Unitário</Label>
+                <Input
+                  id="valor_unitario"
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  value={formData.valor_unitario}
+                  onChange={(e) =>
+                    setFormData((prev) => ({
+                      ...prev,
+                      valor_unitario: e.target.value,
+                    }))
+                  }
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="data_validade">Data de Validade</Label>
+                <Input
+                  id="data_validade"
+                  type="date"
+                  value={formData.data_validade}
+                  onChange={(e) =>
+                    setFormData((prev) => ({
+                      ...prev,
+                      data_validade: e.target.value,
+                    }))
+                  }
+                />
+              </div>
             </div>
             <div className="flex justify-end gap-2 pt-4 border-t">
               <Button
@@ -597,7 +632,7 @@ const MaterialExpediente = () => {
               >
                 Cancelar
               </Button>
-              <Button type="submit">Criar Material</Button>
+              <Button type="submit">Criar</Button>
             </div>
           </form>
         </DialogContent>
@@ -611,9 +646,9 @@ const MaterialExpediente = () => {
           </DialogHeader>
           <form onSubmit={handleEditMaterial} className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="edit_nome">Nome *</Label>
+              <Label htmlFor="nome">Nome *</Label>
               <Input
-                id="edit_nome"
+                id="nome"
                 value={formData.nome}
                 onChange={(e) =>
                   setFormData((prev) => ({ ...prev, nome: e.target.value }))
@@ -622,22 +657,19 @@ const MaterialExpediente = () => {
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="edit_descricao">Descrição</Label>
+              <Label htmlFor="descricao">Descrição</Label>
               <Textarea
-                id="edit_descricao"
+                id="descricao"
                 value={formData.descricao}
                 onChange={(e) =>
-                  setFormData((prev) => ({
-                    ...prev,
-                    descricao: e.target.value,
-                  }))
+                  setFormData((prev) => ({ ...prev, descricao: e.target.value }))
                 }
                 rows={2}
               />
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label htmlFor="edit_unidade_medida">Unidade *</Label>
+                <Label htmlFor="unidade_medida">Unidade *</Label>
                 <Select
                   value={formData.unidade_medida}
                   onValueChange={(value) =>
@@ -645,21 +677,21 @@ const MaterialExpediente = () => {
                   }
                 >
                   <SelectTrigger>
-                    <SelectValue />
+                    <SelectValue placeholder="Selecione" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="unidade">Unidade</SelectItem>
-                    <SelectItem value="caixa">Caixa</SelectItem>
-                    <SelectItem value="pacote">Pacote</SelectItem>
-                    <SelectItem value="resma">Resma</SelectItem>
-                    <SelectItem value="kit">Kit</SelectItem>
+                    <SelectItem value="UN">Unidade</SelectItem>
+                    <SelectItem value="CX">Caixa</SelectItem>
+                    <SelectItem value="PC">Pacote</SelectItem>
+                    <SelectItem value="RL">Rolo</SelectItem>
+                    <SelectItem value="KG">Quilograma</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
               <div className="space-y-2">
-                <Label htmlFor="edit_codigo_interno">Código</Label>
+                <Label htmlFor="codigo_interno">Código</Label>
                 <Input
-                  id="edit_codigo_interno"
+                  id="codigo_interno"
                   value={formData.codigo_interno}
                   onChange={(e) =>
                     setFormData((prev) => ({
@@ -667,13 +699,14 @@ const MaterialExpediente = () => {
                       codigo_interno: e.target.value,
                     }))
                   }
+                  placeholder="EXP001"
                 />
               </div>
             </div>
             <div className="space-y-2">
-              <Label htmlFor="edit_quantidade_minima">Qtd. Mínima</Label>
+              <Label htmlFor="quantidade_minima">Qtd. Mínima</Label>
               <Input
-                id="edit_quantidade_minima"
+                id="quantidade_minima"
                 type="number"
                 min="0"
                 value={formData.quantidade_minima}
@@ -686,14 +719,31 @@ const MaterialExpediente = () => {
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="edit_valor_unitario">Valor Unitário (R$)</Label>
+              <Label htmlFor="valor_unitario">Valor Unitário</Label>
               <Input
-                id="edit_valor_unitario"
+                id="valor_unitario"
+                type="number"
+                step="0.01"
+                min="0"
                 value={formData.valor_unitario}
                 onChange={(e) =>
                   setFormData((prev) => ({
                     ...prev,
                     valor_unitario: e.target.value,
+                  }))
+                }
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="data_validade">Data de Validade</Label>
+              <Input
+                id="data_validade"
+                type="date"
+                value={formData.data_validade}
+                onChange={(e) =>
+                  setFormData((prev) => ({
+                    ...prev,
+                    data_validade: e.target.value,
                   }))
                 }
               />
@@ -723,15 +773,15 @@ const MaterialExpediente = () => {
         <DialogContent className="max-w-md">
           <DialogHeader>
             <DialogTitle>
-              Movimentar Estoque - {selectedMaterial?.nome}
+              Movimentar Estoque - {selectedMaterialForEdit?.nome}
             </DialogTitle>
           </DialogHeader>
           <div className="mb-4 p-3 bg-muted rounded-lg">
             <p className="text-sm">
               Estoque atual:{" "}
               <span className="font-bold">
-                {selectedMaterial?.quantidade_atual}{" "}
-                {selectedMaterial?.unidade_medida}
+                {selectedMaterialForEdit?.quantidade_atual}{" "}
+                {selectedMaterialForEdit?.unidade_medida}
               </span>
             </p>
           </div>
@@ -818,4 +868,4 @@ const MaterialExpediente = () => {
   );
 };
 
-export { MaterialExpediente };
+export default MaterialExpediente;

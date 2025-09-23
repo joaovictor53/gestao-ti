@@ -95,12 +95,13 @@ export function EditSupplyForm({ supply, onSuccess, trigger }: EditSupplyFormPro
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="Toner">Toner</SelectItem>
-                  <SelectItem value="Cartucho">Cartucho</SelectItem>
-                  <SelectItem value="Papel">Papel</SelectItem>
-                  <SelectItem value="Cabo">Cabo</SelectItem>
-                  <SelectItem value="Acessório">Acessório</SelectItem>
-                  <SelectItem value="Outros">Outros</SelectItem>
+                  <SelectItem value="TONER">Toner</SelectItem>
+                  <SelectItem value="CARTUCHO">Cartucho</SelectItem>
+                  <SelectItem value="CABO">Cabo</SelectItem>
+                  <SelectItem value="MEMORIA">Memória</SelectItem>
+                  <SelectItem value="HD">HD</SelectItem>
+                  <SelectItem value="SSD">SSD</SelectItem>
+                  <SelectItem value="OUTRO">Outros</SelectItem>
                 </SelectContent>
               </Select>
             </div>

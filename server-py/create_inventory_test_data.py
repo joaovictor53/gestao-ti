@@ -12,6 +12,8 @@ from app.database import engine, get_db
 from app.models import Equipamento, Suprimento, TipoEquipamentoEnum, StatusEquipamentoEnum, TipoSuprimentoEnum, StatusSuprimentoEnum
 from datetime import datetime
 
+
+
 def create_test_equipments():
     """Criar equipamentos de teste"""
     db = next(get_db())
@@ -22,63 +24,71 @@ def create_test_equipments():
         print(f"Já existem {existing_count} equipamentos no banco. Pulando criação.")
         return
     
-    # Equipamentos de teste
+    # Equipamentos de teste usando as colunas corretas do banco
     test_equipments = [
         {
-            "nome": "Notebook Dell Inspiron 15",
-            "patrimonio": "EQ001",
-            "tipo": TipoEquipamentoEnum.NOTEBOOK,
+            "nome": "Desktop Dell Inspiron",
+            "descricao": "Desktop para uso administrativo",
+            "tipo": TipoEquipamentoEnum.DESKTOP,
             "marca": "Dell",
             "modelo": "Inspiron 15 3000",
-            "numero_serie": "DL123456789",
+            "numero_serie": "DT001234",
+            "patrimonio": "PAT001",
             "status": StatusEquipamentoEnum.ATIVO,
-            "departamento_id": 1,
-            "usuario_responsavel_id": 1,
-            "localizacao": "Sala 101 - TI",
+            "localizacao": "Sala 101",
+            "data_aquisicao": datetime(2023, 1, 15),
             "valor_aquisicao": "2500.00",
-            "observacoes": "Notebook para desenvolvimento"
+            "garantia_ate": datetime(2025, 1, 15),
+            "observacoes": "Equipamento para secretaria",
+            "ativo": True
         },
         {
-            "nome": "Impressora HP LaserJet Pro",
-            "patrimonio": "EQ002",
-            "tipo": TipoEquipamentoEnum.IMPRESSORA,
+            "nome": "Notebook HP ProBook",
+            "descricao": "Notebook para trabalho móvel",
+            "tipo": TipoEquipamentoEnum.NOTEBOOK,
             "marca": "HP",
             "modelo": "LaserJet Pro M404dn",
-            "numero_serie": "HP987654321",
+            "numero_serie": "NB005678",
+            "patrimonio": "PAT002",
             "status": StatusEquipamentoEnum.ATIVO,
-            "departamento_id": 1,
-            "usuario_responsavel_id": 1,
-            "localizacao": "Sala 102 - Administração",
-            "valor_aquisicao": "800.00",
-            "observacoes": "Impressora para documentos administrativos"
+            "localizacao": "Sala 102",
+            "data_aquisicao": datetime(2023, 2, 20),
+            "valor_aquisicao": "3200.00",
+            "garantia_ate": datetime(2025, 2, 20),
+            "observacoes": "Equipamento para gerência",
+            "ativo": True
         },
         {
             "nome": "Monitor Samsung 24\"",
-            "patrimonio": "EQ003",
+            "descricao": "Monitor LED 24 polegadas",
             "tipo": TipoEquipamentoEnum.MONITOR,
             "marca": "Samsung",
             "modelo": "F24T450FQL",
-            "numero_serie": "SM456789123",
+            "numero_serie": "MON009012",
+            "patrimonio": "PAT003",
             "status": StatusEquipamentoEnum.ATIVO,
-            "departamento_id": 1,
-            "usuario_responsavel_id": 1,
-            "localizacao": "Sala 101 - TI",
-            "valor_aquisicao": "600.00",
-            "observacoes": "Monitor adicional para workstation"
+            "localizacao": "Sala 103",
+            "data_aquisicao": datetime(2023, 3, 10),
+            "valor_aquisicao": "800.00",
+            "garantia_ate": datetime(2025, 3, 10),
+            "observacoes": "Monitor adicional",
+            "ativo": True
         },
         {
-            "nome": "Roteador TP-Link Archer",
-            "patrimonio": "EQ004",
+            "nome": "Roteador TP-Link",
+            "descricao": "Roteador wireless AC1200",
             "tipo": TipoEquipamentoEnum.ROTEADOR,
             "marca": "TP-Link",
             "modelo": "Archer C6",
-            "numero_serie": "TP789123456",
-            "status": StatusEquipamentoEnum.MANUTENCAO,
-            "departamento_id": 1,
-            "usuario_responsavel_id": 1,
-            "localizacao": "Rack de Rede - Sala 103",
-            "valor_aquisicao": "300.00",
-            "observacoes": "Roteador principal - em manutenção"
+            "numero_serie": "RT003456",
+            "patrimonio": "PAT004",
+            "status": StatusEquipamentoEnum.ATIVO,
+            "localizacao": "Sala de TI",
+            "data_aquisicao": datetime(2023, 4, 5),
+            "valor_aquisicao": "250.00",
+            "garantia_ate": datetime(2025, 4, 5),
+            "observacoes": "Roteador principal",
+            "ativo": True
         }
     ]
     

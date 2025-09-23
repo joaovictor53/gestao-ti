@@ -1,516 +1,852 @@
-const API_BASE_URL = window.location.hostname === 'localhost' 
-  ? 'http://localhost:8000' 
-  : `http://${window.location.hostname}:8000`
+const API_BASE_URL =
+  window.location.hostname === "localhost"
+    ? "http://localhost:8000"
+    : `http://${window.location.hostname}:8000`;
 
 // Interfaces para Autenticação
 export interface LoginRequest {
-  email: string
-  senha: string
+  email: string;
+  senha: string;
 }
 
 export interface Token {
-  access_token: string
-  token_type: string
+  access_token: string;
+  token_type: string;
+  user: AuthUser;
 }
 
 export interface AuthUser {
-  id: number
-  nome: string
-  email: string
-  tipo: string
-  departamento_id?: number
-  departamento?: Departamento
+  id: number;
+  nome: string;
+  email: string;
+  tipo: string;
+  departamento_id?: number;
+  departamento?: Departamento;
 }
 
 // Interfaces para Departamentos
 export interface Departamento {
-  id: number
-  nome: string
-  descricao?: string
-  criadoEm: string
-  atualizadoEm?: string
+  id: number;
+  nome: string;
+  descricao?: string;
+  criadoEm: string;
+  atualizadoEm?: string;
 }
 
 export interface DepartamentoCreate {
-  nome: string
-  descricao?: string
+  nome: string;
+  descricao?: string;
 }
 
 export interface DepartamentoUpdate {
-  nome?: string
-  descricao?: string
+  nome?: string;
+  descricao?: string;
 }
 
 // Interfaces para Usuários
 export interface Usuario {
-  id: number
-  nome: string
-  email: string
-  ativo?: string
-  departamento_id?: number
-  departamento?: Departamento
-  criadoEm: string
-  atualizadoEm?: string
+  id: number;
+  nome: string;
+  email: string;
+  ativo: boolean;
+  tipo: string;
+  departamento_id?: number;
+  departamento?: Departamento;
+  criadoEm: string;
+  atualizadoEm?: string;
 }
 
 export interface UsuarioCreate {
-  nome: string
-  email: string
-  senha: string
-  tipo?: string
-  departamento_id?: number
+  nome: string;
+  email: string;
+  senha: string;
+  tipo?: string;
+  departamento_id?: number;
 }
 
 export interface UsuarioUpdate {
-  nome?: string
-  email?: string
-  departamento_id?: number
+  nome?: string;
+  email?: string;
+  departamento_id?: number;
 }
 
 // Interfaces para Pessoas
 export interface Pessoa {
-  id: number
-  nome: string
-  email: string
-  tipo: 'COLABORADOR' | 'VISITANTE' | 'PRESTADOR_SERVICO' | 'TERCEIRO'
-  documento?: string
-  empresa?: string
-  departamento_id?: number
-  departamento?: Departamento
-  ativo: boolean
-  usuario?: Usuario
-  criadoEm: string
-  atualizadoEm?: string
+  id: number;
+  nome: string;
+  email: string;
+  tipo: "COLABORADOR" | "VISITANTE" | "PRESTADOR_SERVICO" | "TERCEIRO";
+  documento?: string;
+  empresa?: string;
+  departamento_id?: number;
+  departamento?: Departamento;
+  ativo: boolean;
+  usuario?: Usuario;
+  criadoEm: string;
+  atualizadoEm?: string;
 }
 
 export interface PessoaCreate {
-  nome: string
-  email: string
-  tipo: 'COLABORADOR' | 'VISITANTE' | 'PRESTADOR_SERVICO' | 'TERCEIRO'
-  documento?: string
-  empresa?: string
-  departamento_id?: number
+  nome: string;
+  email: string;
+  tipo: "COLABORADOR" | "VISITANTE" | "PRESTADOR_SERVICO" | "TERCEIRO";
+  documento?: string;
+  empresa?: string;
+  departamento_id?: number;
 }
 
 export interface PessoaUpdate {
-  nome?: string
-  email?: string
-  tipo?: 'COLABORADOR' | 'VISITANTE' | 'PRESTADOR_SERVICO' | 'TERCEIRO'
-  documento?: string
-  empresa?: string
-  departamento_id?: number
-  ativo?: boolean
+  nome?: string;
+  email?: string;
+  tipo?: "COLABORADOR" | "VISITANTE" | "PRESTADOR_SERVICO" | "TERCEIRO";
+  documento?: string;
+  empresa?: string;
+  departamento_id?: number;
+  ativo?: boolean;
 }
 
 export interface ConcederAcessoRequest {
-  tipo: string
-  senha: string
+  tipo: string;
+  senha: string;
+}
+
+// --- INTERFACES PARA MARCAS ---
+export interface Marca {
+  id: number;
+  nome: string;
+  descricao?: string;
+  ativo: boolean;
+  criadoEm: string;
+  atualizadoEm?: string;
+}
+
+export interface MarcaCreate {
+  nome: string;
+  descricao?: string;
+}
+
+export interface MarcaUpdate {
+  nome?: string;
+  descricao?: string;
+  ativo?: boolean;
+}
+
+// --- INTERFACES PARA MODELOS ---
+export interface Modelo {
+  id: number;
+  nome: string;
+  descricao?: string;
+  marca_id: number;
+  marca?: Marca;
+  ativo: boolean;
+  criadoEm: string;
+  atualizadoEm?: string;
+}
+
+export interface ModeloCreate {
+  nome: string;
+  descricao?: string;
+  marca_id: number;
+}
+
+export interface ModeloUpdate {
+  nome?: string;
+  descricao?: string;
+  marca_id?: number;
+  ativo?: boolean;
+}
+
+// --- INTERFACES PARA EQUIPAMENTOS ---
+export interface Equipment {
+  id: number;
+  nome: string;
+  descricao?: string;
+  tipo: string;
+  marca_id?: number;
+  modelo_id?: number;
+  marca?: string; // Campo retornado pela API como string
+  modelo?: string; // Campo retornado pela API como string
+  numero_serie?: string;
+  codigo_patrimonio?: string;
+  patrimonio?: string; // Campo adicional retornado pela API
+  status: string;
+  localizacao?: string;
+  departamento_id?: number;
+  usuario_responsavel_id?: number;
+  data_aquisicao?: string;
+  valor_aquisicao?: string;
+  garantia_ate?: string;
+  observacoes?: string;
+  // Campos de manutenção preventiva
+  intervalo_manutencao_dias?: number;
+  proxima_manutencao?: string;
+  ultima_manutencao?: string;
+  ativo?: boolean;
+  criadoEm?: string;
+  atualizadoEm?: string;
+  departamento?: Departamento;
+  usuario_responsavel?: Usuario;
+}
+
+export interface EquipmentCreate {
+  nome: string;
+  descricao?: string;
+  tipo: string;
+  marca_id?: number;
+  modelo_id?: number;
+  numero_serie?: string;
+  status: string;
+  localizacao?: string;
+  departamento_id?: number;
+  usuario_responsavel_id?: number;
+  data_aquisicao?: string;
+  valor_aquisicao?: string;
+  garantia_ate?: string;
+  observacoes?: string;
+  // Campos de manutenção preventiva
+  intervalo_manutencao_dias?: number;
+  proxima_manutencao?: string;
+  ultima_manutencao?: string;
+}
+
+export interface EquipmentUpdate {
+  nome?: string;
+  descricao?: string;
+  tipo?: string;
+  modelo_id?: number;
+  numero_serie?: string;
+  status?: string;
+  localizacao?: string;
+  departamento_id?: number;
+  usuario_responsavel_id?: number;
+  data_aquisicao?: string;
+  valor_aquisicao?: string;
+  garantia_ate?: string;
+  observacoes?: string;
+  ativo?: boolean;
+}
+
+// Interfaces para Suprimentos (Exemplo, pode precisar de ajuste)
+// Interfaces para Suprimentos
+export interface Supply {
+  id: number;
+  nome: string;
+  descricao?: string;
+  tipo: string;
+  marca?: string;
+  modelo?: string;
+  codigo_interno?: string;
+  unidade_medida: string;
+  quantidade_atual: number;
+  quantidade_minima: number;
+  valor_unitario?: string;
+  localizacao?: string;
+  compatibilidade?: string[];
+  fornecedor?: string;
+  observacoes?: string;
+  ativo: boolean;
+  criadoEm: string;
+  atualizadoEm?: string;
+}
+
+export interface SupplyCreate {
+  nome: string;
+  descricao?: string;
+  tipo: string;
+  marca?: string;
+  modelo?: string;
+  codigo_interno?: string;
+  unidade_medida?: string;
+  quantidade_atual?: number;
+  quantidade_minima?: number;
+  valor_unitario?: string;
+  localizacao?: string;
+  compatibilidade?: string[];
+  fornecedor?: string;
+  observacoes?: string;
+  ativo?: boolean;
+}
+
+export interface SupplyUpdate {
+  nome?: string;
+  descricao?: string;
+  tipo?: string;
+  marca?: string;
+  modelo?: string;
+  codigo_interno?: string;
+  unidade_medida?: string;
+  quantidade_atual?: number;
+  quantidade_minima?: number;
+  valor_unitario?: string;
+  localizacao?: string;
+  compatibilidade?: string[];
+  fornecedor?: string;
+  observacoes?: string;
+  ativo?: boolean;
 }
 
 // Interfaces para Chamados (expandidas)
 export interface Chamado {
-  id: number
-  titulo: string
-  descricao: string
-  status: 'ABERTO' | 'EM_ANDAMENTO' | 'RESOLVIDO' | 'FECHADO'
-  prioridade: 'BAIXA' | 'MEDIA' | 'ALTA' | 'CRITICA'
-  solicitanteId?: number
-  responsavelId?: number
-  solicitante?: Usuario
-  responsavel?: Usuario
-  criadoEm: string
-  atualizadoEm?: string
+  id: number;
+  titulo: string;
+  descricao: string;
+  status: "ABERTO" | "EM_ANDAMENTO" | "RESOLVIDO" | "FECHADO";
+  prioridade: "BAIXA" | "MEDIA" | "ALTA" | "CRITICA";
+  solicitanteId?: number;
+  responsavelId?: number;
+  solicitante?: Usuario;
+  responsavel?: Usuario;
+  criadoEm: string;
+  atualizadoEm?: string;
 }
 
 export interface ChamadoCreate {
-  titulo: string
-  descricao: string
-  status?: string
-  prioridade?: string
-  solicitanteId?: number
-  responsavelId?: number
+  titulo: string;
+  descricao: string;
+  status?: string;
+  prioridade?: string;
+  solicitanteId?: number;
+  responsavelId?: number;
 }
 
 export interface ChamadoUpdate {
-  titulo?: string
-  descricao?: string
-  status?: string
-  prioridade?: string
-  solicitanteId?: number
-  responsavelId?: number
+  titulo?: string;
+  descricao?: string;
+  status?: string;
+  prioridade?: string;
+  solicitanteId?: number;
+  responsavelId?: number;
 }
 
 // Interfaces para Comentários
 export interface Comentario {
-  id: number
-  conteudo: string
-  chamadoId: number
-  autorId: number
-  autor?: Usuario
-  criadoEm: string
-  atualizadoEm?: string
+  id: number;
+  conteudo: string;
+  chamadoId: number;
+  autorId: number;
+  autor?: Usuario;
+  criadoEm: string;
+  atualizadoEm?: string;
 }
 
 export interface ComentarioCreate {
-  conteudo: string
-  chamadoId: number
-  autorId: number
+  conteudo: string;
+  chamadoId: number;
+  autorId: number;
 }
 
 export interface ComentarioUpdate {
-  conteudo: string
+  conteudo: string;
 }
 
 // Interfaces para Notificações
 export interface Notificacao {
-  id: number
-  titulo: string
-  mensagem: string
-  tipo: 'INFO' | 'SUCESSO' | 'AVISO' | 'ERRO'
-  lida: boolean
-  usuarioId: number
-  usuario?: Usuario
-  criadoEm: string
-  atualizadoEm?: string
+  id: number;
+  titulo: string;
+  mensagem: string;
+  tipo: "INFO" | "SUCESSO" | "AVISO" | "ERRO";
+  lida: boolean;
+  usuarioId: number;
+  usuario?: Usuario;
+  criadoEm: string;
+  atualizadoEm?: string;
 }
 
 export interface NotificacaoCreate {
-  titulo: string
-  mensagem: string
-  tipo?: string
-  usuarioId: number
+  titulo: string;
+  mensagem: string;
+  tipo?: string;
+  usuarioId: number;
 }
 
 export interface NotificacaoUpdate {
-  lida?: boolean
+  lida?: boolean;
 }
 
-const request = async <T>(endpoint: string, options?: RequestInit): Promise<T> => {
-  const url = `${API_BASE_URL}${endpoint}`
-  const token = getAuthToken()
-  
-  // Debug logs
-  console.log('🔍 Request Debug:', {
-    endpoint,
-    url,
-    hasToken: !!token,
-    tokenPreview: token ? `${token.substring(0, 20)}...` : 'No token',
-    method: options?.method || 'GET'
-  })
-  
+// Utilitário de autenticação exportado e utilizável em todo o app
+export function getAuthToken(): string | null {
+  try {
+    return localStorage.getItem("auth_token");
+  } catch {
+    return null;
+  }
+}
+
+const request = async <T>(
+  endpoint: string,
+  options?: RequestInit
+): Promise<T> => {
+  const url = `${API_BASE_URL}${endpoint}`;
+  const token = getAuthToken();
+
   const headers: Record<string, string> = {
-    'Content-Type': 'application/json',
+    "Content-Type": "application/json",
     ...options?.headers,
-  }
-  
+  };
+
   if (token) {
-    headers['Authorization'] = `Bearer ${token}`
+    headers["Authorization"] = `Bearer ${token}`;
   }
-  
-  console.log('📤 Request Headers:', headers)
-  
+
   const response = await fetch(url, {
     ...options,
-    headers, // garantir que nossos headers (com Authorization) prevaleçam
-  })
-
-  console.log('📥 Response Status:', response.status, response.statusText)
+    headers,
+  });
 
   if (!response.ok) {
-    let errorMessage = response.statusText
-    
+    let errorMessage = response.statusText;
+
     try {
-      const errorData = await response.json()
-      console.log('❌ Error Data:', errorData)
+      const errorData = await response.json();
       if (errorData.detail) {
-        errorMessage = errorData.detail
+        errorMessage = errorData.detail;
       }
     } catch {
-      // Se não conseguir fazer parse do JSON, usa statusText
+      // Ignora erro de parse, usa statusText
     }
-    
-    throw new Error(`API Error: ${response.status} ${errorMessage}`)
+
+    throw new Error(`API Error: ${response.status} ${errorMessage}`);
   }
 
   if (response.status === 204) {
-    return null as T
+    return null as T;
   }
 
-  return response.json()
-}
+  return response.json();
+};
 
+// --- NOVAS FUNÇÕES PARA EQUIPAMENTOS ---
+export const getEquipments = async (): Promise<Equipment[]> => {
+  return request<Equipment[]>("/api/equipamentos");
+};
+
+export const getEquipment = async (id: number): Promise<Equipment> => {
+  return request<Equipment>(`/api/equipamentos/${id}`);
+};
+
+export const createEquipment = async (
+  data: EquipmentCreate
+): Promise<Equipment> => {
+  return request<Equipment>("/api/equipamentos", {
+    method: "POST",
+    body: JSON.stringify(data),
+  });
+};
+
+export const updateEquipment = async (
+  id: number,
+  data: EquipmentUpdate
+): Promise<Equipment> => {
+  return request<Equipment>(`/api/equipamentos/${id}`, {
+    method: "PUT",
+    body: JSON.stringify(data),
+  });
+};
+
+export const deleteEquipment = async (id: number): Promise<void> => {
+  return request<void>(`/api/equipamentos/${id}`, {
+    method: "DELETE",
+  });
+};
+
+export const getSupplies = async (): Promise<Supply[]> => {
+  return request<Supply[]>("/api/suprimentos");
+};
+export const createSupply = async (data: SupplyCreate): Promise<Supply> => {
+  return request<Supply>("/api/suprimentos", {
+    method: "POST",
+    body: JSON.stringify(data),
+  });
+};
+
+export const updateSupply = async (
+  id: number,
+  data: SupplyUpdate
+): Promise<Supply> => {
+  return request<Supply>(`/api/suprimentos/${id}`, {
+    method: "PUT",
+    body: JSON.stringify(data),
+  });
+};
+export const deleteSupply = async (id: number): Promise<void> => {
+  return request<void>(`/api/suprimentos/${id}`, {
+    method: "DELETE",
+  });
+};
 // Chamados endpoints
 export const getChamados = async (): Promise<Chamado[]> => {
-  return request<Chamado[]>('/api/chamados')
-}
+  return request<Chamado[]>("/api/chamados");
+};
 
 export const getChamado = async (id: number): Promise<Chamado> => {
-  return request<Chamado>(`/api/chamados/${id}`)
-}
+  return request<Chamado>(`/api/chamados/${id}`);
+};
 
 export const createChamado = async (data: ChamadoCreate): Promise<Chamado> => {
-  return request<Chamado>('/api/chamados', {
-    method: 'POST',
+  return request<Chamado>("/api/chamados", {
+    method: "POST",
     body: JSON.stringify(data),
-  })
-}
+  });
+};
 
-export const updateChamado = async (id: number, data: ChamadoUpdate): Promise<Chamado> => {
+export const updateChamado = async (
+  id: number,
+  data: ChamadoUpdate
+): Promise<Chamado> => {
   return request<Chamado>(`/api/chamados/${id}`, {
-    method: 'PUT',
+    method: "PUT",
     body: JSON.stringify(data),
-  })
-}
+  });
+};
 
 export const deleteChamado = async (id: number): Promise<void> => {
   return request<void>(`/api/chamados/${id}`, {
-    method: 'DELETE',
-  })
-}
+    method: "DELETE",
+  });
+};
 
 // Departamentos endpoints
 export const getDepartamentos = async (): Promise<Departamento[]> => {
-  return request<Departamento[]>('/api/departamentos')
-}
+  return request<Departamento[]>("/api/departamentos");
+};
 
+// Adicionados: funções completas de Departamentos
 export const getDepartamento = async (id: number): Promise<Departamento> => {
-  return request<Departamento>(`/api/departamentos/${id}`)
-}
+  return request<Departamento>(`/api/departamentos/${id}`);
+};
 
-export const createDepartamento = async (data: DepartamentoCreate): Promise<Departamento> => {
-  return request<Departamento>('/api/departamentos', {
-    method: 'POST',
+export const createDepartamento = async (
+  data: DepartamentoCreate
+): Promise<Departamento> => {
+  return request<Departamento>("/api/departamentos", {
+    method: "POST",
     body: JSON.stringify(data),
-  })
-}
+  });
+};
 
-export const updateDepartamento = async (id: number, data: DepartamentoUpdate): Promise<Departamento> => {
+export const updateDepartamento = async (
+  id: number,
+  data: DepartamentoUpdate
+): Promise<Departamento> => {
   return request<Departamento>(`/api/departamentos/${id}`, {
-    method: 'PUT',
+    method: "PUT",
     body: JSON.stringify(data),
-  })
-}
+  });
+};
 
 export const deleteDepartamento = async (id: number): Promise<void> => {
   return request<void>(`/api/departamentos/${id}`, {
-    method: 'DELETE',
-  })
-}
+    method: "DELETE",
+  });
+};
 
-// Usuários endpoints
 export const getUsuarios = async (): Promise<Usuario[]> => {
-  return request<Usuario[]>('/api/usuarios')
-}
+  return request<Usuario[]>("/api/usuarios");
+};
 
 export const getUsuario = async (id: number): Promise<Usuario> => {
-  return request<Usuario>(`/api/usuarios/${id}`)
-}
+  return request<Usuario>(`/api/usuarios/${id}`);
+};
 
 export const createUsuario = async (data: UsuarioCreate): Promise<Usuario> => {
-  return request<Usuario>('/api/usuarios', {
-    method: 'POST',
+  return request<Usuario>("/api/usuarios", {
+    method: "POST",
     body: JSON.stringify(data),
-  })
-}
+  });
+};
 
-export const updateUsuario = async (id: number, data: UsuarioUpdate): Promise<Usuario> => {
+export const updateUsuario = async (
+  id: number,
+  data: UsuarioUpdate
+): Promise<Usuario> => {
   return request<Usuario>(`/api/usuarios/${id}`, {
-    method: 'PUT',
+    method: "PUT",
     body: JSON.stringify(data),
-  })
-}
+  });
+};
 
 export const deleteUsuario = async (id: number): Promise<void> => {
   return request<void>(`/api/usuarios/${id}`, {
-    method: 'DELETE',
-  })
-}
+    method: "DELETE",
+  });
+};
 
 export const toggleUsuarioStatus = async (id: number): Promise<Usuario> => {
   return request<Usuario>(`/api/usuarios/${id}/toggle-status`, {
-    method: 'PATCH',
-  })
-}
+    method: "PATCH",
+  });
+};
 
-export const changeUsuarioPassword = async (id: number, newPassword: string): Promise<Usuario> => {
-  return request<Usuario>(`/api/usuarios/${id}/change-password?new_password=${encodeURIComponent(newPassword)}`, {
-    method: 'PATCH',
-  })
-}
+export const changeUsuarioPassword = async (
+  id: number,
+  newPassword: string
+): Promise<Usuario> => {
+  return request<Usuario>(
+    `/api/usuarios/${id}/change-password?new_password=${encodeURIComponent(
+      newPassword
+    )}`,
+    {
+      method: "PATCH",
+    }
+  );
+};
 
 // Comentários endpoints
-export const getComentariosChamado = async (chamadoId: number): Promise<Comentario[]> => {
-  return request<Comentario[]>(`/api/chamados/${chamadoId}/comentarios`)
-}
+export const getComentariosChamado = async (
+  chamadoId: number
+): Promise<Comentario[]> => {
+  return request<Comentario[]>(`/api/chamados/${chamadoId}/comentarios`);
+};
 
-export const createComentario = async (data: ComentarioCreate): Promise<Comentario> => {
-  return request<Comentario>('/api/comentarios', {
-    method: 'POST',
+export const createComentario = async (data: any): Promise<any> => {
+  return request<any>("/api/comentarios", {
+    method: "POST",
     body: JSON.stringify(data),
-  })
-}
+  });
+};
 
-export const updateComentario = async (id: number, data: ComentarioUpdate): Promise<Comentario> => {
+export const updateComentario = async (
+  id: number,
+  data: ComentarioUpdate
+): Promise<Comentario> => {
   return request<Comentario>(`/api/comentarios/${id}`, {
-    method: 'PUT',
+    method: "PUT",
     body: JSON.stringify(data),
-  })
-}
+  });
+};
 
 export const deleteComentario = async (id: number): Promise<void> => {
   return request<void>(`/api/comentarios/${id}`, {
-    method: 'DELETE',
-  })
-}
+    method: "DELETE",
+  });
+};
 
 // Notificações endpoints
 export const getNotificacoes = async (): Promise<Notificacao[]> => {
-  return request<Notificacao[]>('/api/notificacoes')
-}
+  return request<Notificacao[]>("/api/notificacoes");
+};
 
-export const getNotificacoesUsuario = async (usuarioId: number): Promise<Notificacao[]> => {
+export const getNotificacoesUsuario = async (
+  usuarioId: number
+): Promise<Notificacao[]> => {
   // O backend já filtra automaticamente por role do usuário autenticado
-  return request<Notificacao[]>('/api/notificacoes')
-}
+  return request<Notificacao[]>("/api/notificacoes");
+};
 
 // ===== AUTENTICAÇÃO =====
 
 // Função para fazer login
 export const login = async (credentials: LoginRequest): Promise<Token> => {
   const response = await fetch(`${API_BASE_URL}/api/auth/login`, {
-    method: 'POST',
+    method: "POST",
     headers: {
-      'Content-Type': 'application/json',
+      "Content-Type": "application/json",
     },
     body: JSON.stringify(credentials),
-  })
+  });
 
   if (!response.ok) {
-    const error = await response.json()
-    throw new Error(error.detail || 'Erro ao fazer login')
+    const error = await response.json();
+    throw new Error(error.detail || "Erro ao fazer login");
   }
 
-  return response.json()
-}
+  return response.json();
+};
 
 // Função para obter dados do usuário autenticado
 export const getCurrentUser = async (token: string): Promise<AuthUser> => {
   const response = await fetch(`${API_BASE_URL}/api/auth/me`, {
-    method: 'GET',
+    method: "GET",
     headers: {
-      'Authorization': `Bearer ${token}`,
-      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
     },
-  })
+  });
 
   if (!response.ok) {
-    const error = await response.json()
-    throw new Error(error.detail || 'Erro ao obter dados do usuário')
+    const error = await response.json();
+    throw new Error(error.detail || "Erro ao obter dados do usuário");
   }
 
-  return response.json()
-}
+  return response.json();
+};
 
 // Função para fazer logout (limpar token local)
 export const logout = () => {
-  localStorage.removeItem('auth_token')
-  localStorage.removeItem('user_data')
-}
+  localStorage.removeItem("auth_token");
+  localStorage.removeItem("user_data");
+};
 
 // Função para verificar se o usuário está autenticado
 export const isAuthenticated = (): boolean => {
-  const token = localStorage.getItem('auth_token')
-  return !!token
-}
+  const token = localStorage.getItem("auth_token");
+  return !!token;
+};
 
 // ===== PESSOAS =====
 
 // Função para listar todas as pessoas
 export const getPessoas = async (): Promise<Pessoa[]> => {
-  return request<Pessoa[]>('/api/pessoas')
-}
+  return request<Pessoa[]>("/api/pessoas");
+};
 
 // Função para obter uma pessoa específica
 export const getPessoa = async (id: number): Promise<Pessoa> => {
-  return request<Pessoa>(`/api/pessoas/${id}`)
-}
+  return request<Pessoa>(`/api/pessoas/${id}`);
+};
 
 // Função para criar uma nova pessoa
 export const createPessoa = async (data: PessoaCreate): Promise<Pessoa> => {
-  return request<Pessoa>('/api/pessoas', {
-    method: 'POST',
+  return request<Pessoa>("/api/pessoas", {
+    method: "POST",
     body: JSON.stringify(data),
-  })
-}
+  });
+};
 
 // Função para atualizar uma pessoa
-export const updatePessoa = async (id: number, data: PessoaUpdate): Promise<Pessoa> => {
+export const updatePessoa = async (
+  id: number,
+  data: PessoaUpdate
+): Promise<Pessoa> => {
   return request<Pessoa>(`/api/pessoas/${id}`, {
-    method: 'PUT',
+    method: "PUT",
     body: JSON.stringify(data),
-  })
-}
+  });
+};
 
 // Função para deletar uma pessoa
 export const deletePessoa = async (id: number): Promise<void> => {
   return request<void>(`/api/pessoas/${id}`, {
-    method: 'DELETE',
-  })
-}
+    method: "DELETE",
+  });
+};
 
 // Função para conceder acesso (transformar pessoa em usuário)
-export const concederAcesso = async (pessoaId: number, data: ConcederAcessoRequest): Promise<Usuario> => {
+export const concederAcesso = async (
+  pessoaId: number,
+  data: ConcederAcessoRequest
+): Promise<Usuario> => {
   return request<Usuario>(`/api/pessoas/${pessoaId}/conceder-acesso`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-    },
+    method: "POST",
     body: JSON.stringify(data),
-  })
-}
+  });
+};
 
-// Função para obter o token do localStorage
-export const getAuthToken = (): string | null => {
-  const token = localStorage.getItem('auth_token')
-  console.log('🔑 getAuthToken called:', {
-    hasToken: !!token,
-    tokenLength: token?.length || 0,
-    tokenPreview: token ? `${token.substring(0, 20)}...` : 'No token found'
-  })
-  return token
-}
+// ===== MARCAS =====
 
-export const createNotificacao = async (data: NotificacaoCreate): Promise<Notificacao> => {
-  return request<Notificacao>('/api/notificacoes', {
-    method: 'POST',
+export const getMarcas = async (ativo?: boolean): Promise<Marca[]> => {
+  const params = ativo !== undefined ? `?ativo=${ativo}` : "";
+  return request<Marca[]>(`/api/marcas${params}`);
+};
+
+export const getMarca = async (id: number): Promise<Marca> => {
+  return request<Marca>(`/api/marcas/${id}`);
+};
+
+export const createMarca = async (data: MarcaCreate): Promise<Marca> => {
+  return request<Marca>("/api/marcas", {
+    method: "POST",
     body: JSON.stringify(data),
-  })
-}
+  });
+};
 
-export const marcarNotificacaoLida = async (id: number): Promise<Notificacao> => {
-  return request<Notificacao>(`/api/notificacoes/${id}/marcar-lida`, {
-    method: 'POST',
-  })
-}
+export const updateMarca = async (
+  id: number,
+  data: MarcaUpdate
+): Promise<Marca> => {
+  return request<Marca>(`/api/marcas/${id}`, {
+    method: "PUT",
+    body: JSON.stringify(data),
+  });
+};
 
-export const marcarTodasNotificacoesLidas = async (usuarioId: number): Promise<void> => {
-  return request<void>('/api/notificacoes/marcar-todas-lidas', {
-    method: 'POST',
-  })
-}
+export const deleteMarca = async (id: number): Promise<void> => {
+  return request<void>(`/api/marcas/${id}`, {
+    method: "DELETE",
+  });
+};
+
+// ===== MODELOS =====
+
+export const getModelos = async (
+  marcaId?: number,
+  ativo?: boolean
+): Promise<Modelo[]> => {
+  const params = new URLSearchParams();
+  if (marcaId !== undefined) params.append("marca_id", marcaId.toString());
+  if (ativo !== undefined) params.append("ativo", ativo.toString());
+
+  const queryString = params.toString();
+  return request<Modelo[]>(
+    `/api/modelos${queryString ? `?${queryString}` : ""}`
+  );
+};
+
+export const getModelo = async (id: number): Promise<Modelo> => {
+  return request<Modelo>(`/api/modelos/${id}`);
+};
+
+export const createModelo = async (data: ModeloCreate): Promise<Modelo> => {
+  return request<Modelo>("/api/modelos", {
+    method: "POST",
+    body: JSON.stringify(data),
+  });
+};
+
+export const updateModelo = async (
+  id: number,
+  data: ModeloUpdate
+): Promise<Modelo> => {
+  return request<Modelo>(`/api/modelos/${id}`, {
+    method: "PUT",
+    body: JSON.stringify(data),
+  });
+};
+
+export const deleteModelo = async (id: number): Promise<void> => {
+  return request<void>(`/api/modelos/${id}`, {
+    method: "DELETE",
+  });
+};
+
+export const createNotificacao = async (
+  data: NotificacaoCreate
+): Promise<Notificacao> => {
+  return request<Notificacao>("/api/notificacoes", {
+    method: "POST",
+    body: JSON.stringify(data),
+  });
+};
+
+export const marcarNotificacaoLida = async (id: number): Promise<any> => {
+  return request<any>(`/api/notificacoes/${id}/marcar-lida`, {
+    method: "POST",
+  });
+};
+
+export const marcarTodasNotificacoesLidas = async (
+  usuarioId: number
+): Promise<void> => {
+  return request<void>("/api/notificacoes/marcar-todas-lidas", {
+    method: "POST",
+  });
+};
 
 // Instância da API para uso geral
 export const api = {
   get: <T>(url: string) => request<T>(url),
-  post: <T>(url: string, data?: any) => request<T>(url, {
-    method: 'POST',
-    body: data ? JSON.stringify(data) : undefined,
-  }),
-  put: <T>(url: string, data?: any) => request<T>(url, {
-    method: 'PUT',
-    body: data ? JSON.stringify(data) : undefined,
-  }),
-  delete: <T>(url: string) => request<T>(url, {
-    method: 'DELETE',
-  }),
-}
+  post: <T>(url: string, data?: any) =>
+    request<T>(url, {
+      method: "POST",
+      body: data ? JSON.stringify(data) : undefined,
+    }),
+  put: <T>(url: string, data?: any) =>
+    request<T>(url, {
+      method: "PUT",
+      body: data ? JSON.stringify(data) : undefined,
+    }),
+  delete: <T>(url: string) =>
+    request<T>(url, {
+      method: "DELETE",
+    }),
+};

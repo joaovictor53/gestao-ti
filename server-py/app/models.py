@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Enum, DateTime, ForeignKey, Text, Boolean, JSON
+from sqlalchemy import Column, Integer, String, Enum, DateTime, Date, ForeignKey, Text, Boolean, JSON
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 import enum
@@ -155,6 +155,13 @@ class TipoMovimentacaoEnum(str, enum.Enum):
     SAIDA = "SAIDA"
     AJUSTE = "AJUSTE"
 
+class StatusRequisicaoEnum(str, enum.Enum):
+    PENDENTE = "PENDENTE"
+    APROVADA = "APROVADA"
+    REJEITADA = "REJEITADA"
+    CONCLUIDA = "CONCLUIDA"
+    CANCELADA = "CANCELADA"
+
 # Modelos do Almoxarifado
 class MaterialAlmoxarifado(Base):
     __tablename__ = "materiais_almoxarifado"
@@ -168,6 +175,7 @@ class MaterialAlmoxarifado(Base):
     quantidade_minima = Column(Integer, nullable=False, default=0)
     valor_unitario = Column(String(20), nullable=True)  # Valor como string para flexibilidade
     codigo_interno = Column(String(50), nullable=True, unique=True)
+    data_validade = Column(Date, nullable=True)
     ativo = Column(Boolean, default=True)
     criadoEm = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
     atualizadoEm = Column(DateTime(timezone=True), onupdate=func.now(), server_default=func.now())
@@ -192,6 +200,37 @@ class MovimentacaoAlmoxarifado(Base):
     # Relationships
     material = relationship("MaterialAlmoxarifado", back_populates="movimentacoes")
     usuario = relationship("Usuario")
+
+class Requisicao(Base):
+    __tablename__ = "requisicoes"
+    
+    id = Column(Integer, primary_key=True, index=True)
+    solicitante_id = Column(Integer, ForeignKey("usuarios.id"), nullable=False)
+    aprovador_id = Column(Integer, ForeignKey("usuarios.id"), nullable=True)
+    departamento_id = Column(Integer, ForeignKey("departamentos.id"), nullable=False)
+    status = Column(Enum(StatusRequisicaoEnum), nullable=False, default=StatusRequisicaoEnum.PENDENTE)
+    justificativa = Column(Text, nullable=True)
+    motivo_rejeicao = Column(Text, nullable=True)
+    criadoEm = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    atualizadoEm = Column(DateTime(timezone=True), onupdate=func.now(), server_default=func.now())
+    
+    # Relationships
+    solicitante = relationship("Usuario", foreign_keys=[solicitante_id])
+    aprovador = relationship("Usuario", foreign_keys=[aprovador_id])
+    departamento = relationship("Departamento")
+    itens = relationship("RequisicaoItem", back_populates="requisicao", cascade="all, delete-orphan")
+
+class RequisicaoItem(Base):
+    __tablename__ = "requisicao_itens"
+    
+    id = Column(Integer, primary_key=True, index=True)
+    requisicao_id = Column(Integer, ForeignKey("requisicoes.id"), nullable=False)
+    material_id = Column(Integer, ForeignKey("materiais_almoxarifado.id"), nullable=False)
+    quantidade_solicitada = Column(Integer, nullable=False)
+    
+    # Relationships
+    requisicao = relationship("Requisicao", back_populates="itens")
+    material = relationship("MaterialAlmoxarifado")
 
 # Enums para Inventário
 class TipoEquipamentoEnum(str, enum.Enum):
@@ -224,6 +263,48 @@ class StatusSuprimentoEnum(str, enum.Enum):
     SEM_ESTOQUE = "SEM_ESTOQUE"
 
 # Modelos do Inventário
+
+# Nova tabela para Marcas
+class Marca(Base):
+    __tablename__ = "marcas"
+    
+    id = Column(Integer, primary_key=True, index=True)
+    nome = Column(String(100), nullable=False, unique=True)
+    descricao = Column(Text, nullable=True)
+    ativo = Column(Boolean, default=True)
+    criadoEm = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    atualizadoEm = Column(DateTime(timezone=True), onupdate=func.now(), server_default=func.now())
+    
+    modelos = relationship("Modelo", back_populates="marca")
+
+# Nova tabela para Modelos
+class Modelo(Base):
+    __tablename__ = "modelos"
+    
+    id = Column(Integer, primary_key=True, index=True)
+    nome = Column(String(100), nullable=False)
+    marca_id = Column(Integer, ForeignKey("marcas.id"), nullable=False)
+    descricao = Column(Text, nullable=True)
+    especificacoes = Column(JSON, nullable=True)
+    ativo = Column(Boolean, default=True)
+    criadoEm = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    atualizadoEm = Column(DateTime(timezone=True), onupdate=func.now(), server_default=func.now())
+    
+    marca = relationship("Marca", back_populates="modelos")
+    equipamentos = relationship("Equipamento", back_populates="modelo")
+
+
+# Nova tabela para controle de contadores de patrimônio
+class PatrimonioContador(Base):
+    __tablename__ = "patrimonio_contadores"
+    
+    id = Column(Integer, primary_key=True, index=True)
+    tipo_equipamento = Column(Enum(TipoEquipamentoEnum), nullable=False, unique=True)
+    prefixo = Column(String(10), nullable=False)  # Ex: "DT", "NB", "IMP"
+    contador_atual = Column(Integer, nullable=False, default=0)
+    criadoEm = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    atualizadoEm = Column(DateTime(timezone=True), onupdate=func.now(), server_default=func.now())
+
 class Equipamento(Base):
     __tablename__ = "equipamentos"
     
@@ -231,23 +312,32 @@ class Equipamento(Base):
     nome = Column(String(200), nullable=False)
     descricao = Column(Text, nullable=True)
     tipo = Column(Enum(TipoEquipamentoEnum), nullable=False)
-    marca = Column(String(100), nullable=True)
-    modelo = Column(String(100), nullable=True)
+    
+    # --- CAMPOS ALTERADOS ---
+    modelo_id = Column(Integer, ForeignKey("modelos.id"), nullable=True)
+    # Os campos 'marca' e 'modelo' como texto foram removidos do modelo final
+
     numero_serie = Column(String(100), nullable=True, unique=True)
     patrimonio = Column(String(50), nullable=True, unique=True)
     status = Column(Enum(StatusEquipamentoEnum), nullable=False, default=StatusEquipamentoEnum.ATIVO)
     localizacao = Column(String(200), nullable=True)
     departamento_id = Column(Integer, ForeignKey("departamentos.id"), nullable=True)
     usuario_responsavel_id = Column(Integer, ForeignKey("usuarios.id"), nullable=True)
-    data_aquisicao = Column(DateTime(timezone=True), nullable=True)
+    data_aquisicao = Column(Date, nullable=True)
     valor_aquisicao = Column(String(20), nullable=True)
-    garantia_ate = Column(DateTime(timezone=True), nullable=True)
+    garantia_ate = Column(Date, nullable=True)
     observacoes = Column(Text, nullable=True)
+    
+    # --- NOVOS CAMPOS DE MANUTENÇÃO ---
+    data_ultima_manutencao = Column(Date, nullable=True)
+    periodicidade_manutencao_meses = Column(Integer, nullable=True, default=6)
+    
     ativo = Column(Boolean, default=True)
     criadoEm = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
     atualizadoEm = Column(DateTime(timezone=True), onupdate=func.now(), server_default=func.now())
     
-    # Relationships
+    # --- RELACIONAMENTOS ATUALIZADOS ---
+    modelo = relationship("Modelo", back_populates="equipamentos")
     departamento = relationship("Departamento")
     usuario_responsavel = relationship("Usuario")
     manutencoes = relationship("ManutencaoEquipamento", back_populates="equipamento")

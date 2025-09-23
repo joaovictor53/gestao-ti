@@ -90,7 +90,7 @@ export const equipmentActions = {
   },
 
   // Deletar equipamento
-  async deleteEquipment(id: string): Promise<void> {
+  async deleteEquipment(id: number): Promise<void> {
     try {
       await inventoryService.deleteEquipment(id)
     } catch (error) {

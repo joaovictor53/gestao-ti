@@ -299,9 +299,10 @@ class InventoryService {
     }
   }
 
-  async deleteSupply(id: number): Promise<void> {
+  async deleteSupply(id: number | string): Promise<void> {
     try {
-      const response = await fetch(`${API_BASE_URL}/api/suprimentos/${id}`, {
+      const numericId = typeof id === 'string' ? Number(id) : id
+      const response = await fetch(`${API_BASE_URL}/api/suprimentos/${numericId}`, {
         method: 'DELETE',
         headers: this.getAuthHeaders()
       });
@@ -323,9 +324,10 @@ class InventoryService {
   async updateStock(id: string, data: { quantidade: number; tipo: 'entrada' | 'saida'; motivo?: string }): Promise<Supply> {
     try {
       await this.createSupplyMovement(Number(id), {
-        tipo: data.tipo,
+        tipo: data.tipo.toUpperCase(), // Converter para maiúsculo (ENTRADA/SAIDA)
         quantidade: data.quantidade,
         motivo: data.motivo,
+        suprimento_id: Number(id), // Adicionar o suprimento_id exigido pelo backend
       });
       // Após criar a movimentação, buscar o suprimento atualizado
       return await this.getSupply(Number(id));
@@ -361,6 +363,7 @@ class InventoryService {
     motivo?: string;
     equipamento_destino_id?: number;
     observacoes?: string;
+    suprimento_id?: number;
   }): Promise<SupplyMovement> {
     try {
       const response = await fetch(`${API_BASE_URL}/api/suprimentos/${supplyId}/movimentacao`, {

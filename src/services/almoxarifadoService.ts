@@ -11,6 +11,7 @@ interface Material {
   preco_unitario?: number
   fornecedor?: string
   localizacao?: string
+  data_validade?: string
   ativo: boolean
   criadoEm: string
   atualizadoEm: string
@@ -21,6 +22,49 @@ interface MovimentacaoEstoque {
   tipo: 'ENTRADA' | 'SAIDA'
   quantidade: number
   motivo: string
+}
+
+interface RequisicaoItem {
+  material_id: number
+  quantidade_solicitada: number
+}
+
+interface RequisicaoCreate {
+  departamento_id: number
+  justificativa?: string
+  itens: RequisicaoItem[]
+}
+
+interface Requisicao {
+  id: number
+  solicitante_id: number
+  aprovador_id?: number
+  departamento_id: number
+  status: 'PENDENTE' | 'APROVADA' | 'REJEITADA' | 'CONCLUIDA' | 'CANCELADA'
+  justificativa?: string
+  motivo_rejeicao?: string
+  criadoEm: string
+  atualizadoEm?: string
+  solicitante?: {
+    id: number
+    nome: string
+    email: string
+  }
+  aprovador?: {
+    id: number
+    nome: string
+    email: string
+  }
+  departamento?: {
+    id: number
+    nome: string
+  }
+  itens: Array<{
+    id: number
+    material_id: number
+    quantidade_solicitada: number
+    material?: Material
+  }>
 }
 
 class AlmoxarifadoService {
@@ -117,6 +161,159 @@ class AlmoxarifadoService {
     }
   }
 
+  // ===== MÉTODOS PARA REQUISIÇÕES =====
+
+  async criarRequisicao(requisicao: RequisicaoCreate): Promise<Requisicao> {
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/requisicoes`, {
+        method: 'POST',
+        headers: this.getAuthHeaders(),
+        body: JSON.stringify(requisicao)
+      })
+      
+      if (!response.ok) {
+        const errorData = await response.json()
+        throw new Error(errorData.detail || `Erro ao criar requisição: ${response.statusText}`)
+      }
+      
+      return await response.json()
+    } catch (error) {
+      console.error('Erro ao criar requisição:', error)
+      throw error
+    }
+  }
+
+  async getRequisicoes(status?: string, departamento_id?: number): Promise<Requisicao[]> {
+    try {
+      const params = new URLSearchParams()
+      if (status) params.append('status', status)
+      if (departamento_id) params.append('departamento_id', departamento_id.toString())
+      
+      const response = await fetch(`${API_BASE_URL}/api/requisicoes?${params}`, {
+        headers: this.getAuthHeaders()
+      })
+      
+      if (!response.ok) {
+        throw new Error(`Erro ao buscar requisições: ${response.statusText}`)
+      }
+      
+      return await response.json()
+    } catch (error) {
+      console.error('Erro ao buscar requisições:', error)
+      throw error
+    }
+  }
+
+  async getRequisicao(id: number): Promise<Requisicao> {
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/requisicoes/${id}`, {
+        headers: this.getAuthHeaders()
+      })
+      
+      if (!response.ok) {
+        throw new Error(`Erro ao buscar requisição: ${response.statusText}`)
+      }
+      
+      return await response.json()
+    } catch (error) {
+      console.error('Erro ao buscar requisição:', error)
+      throw error
+    }
+  }
+
+  async aprovarRequisicao(id: number): Promise<Requisicao> {
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/requisicoes/${id}/aprovar`, {
+        method: 'PUT',
+        headers: this.getAuthHeaders()
+      })
+      
+      if (!response.ok) {
+        const errorData = await response.json()
+        throw new Error(errorData.detail || `Erro ao aprovar requisição: ${response.statusText}`)
+      }
+      
+      return await response.json()
+    } catch (error) {
+      console.error('Erro ao aprovar requisição:', error)
+      throw error
+    }
+  }
+
+  async rejeitarRequisicao(id: number, motivo: string): Promise<Requisicao> {
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/requisicoes/${id}/rejeitar?motivo_rejeicao=${encodeURIComponent(motivo)}`, {
+        method: 'PUT',
+        headers: this.getAuthHeaders()
+      })
+      
+      if (!response.ok) {
+        const errorData = await response.json()
+        throw new Error(errorData.detail || `Erro ao rejeitar requisição: ${response.statusText}`)
+      }
+      
+      return await response.json()
+    } catch (error) {
+      console.error('Erro ao rejeitar requisição:', error)
+      throw error
+    }
+  }
+
+  async atenderRequisicao(id: number): Promise<Requisicao> {
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/requisicoes/${id}/atender`, {
+        method: 'PUT',
+        headers: this.getAuthHeaders()
+      })
+      
+      if (!response.ok) {
+        const errorData = await response.json()
+        throw new Error(errorData.detail || `Erro ao atender requisição: ${response.statusText}`)
+      }
+      
+      return await response.json()
+    } catch (error) {
+      console.error('Erro ao atender requisição:', error)
+      throw error
+    }
+  }
+
+  async cancelarRequisicao(id: number): Promise<Requisicao> {
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/requisicoes/${id}/cancelar`, {
+        method: 'PUT',
+        headers: this.getAuthHeaders()
+      })
+      
+      if (!response.ok) {
+        const errorData = await response.json()
+        throw new Error(errorData.detail || `Erro ao cancelar requisição: ${response.statusText}`)
+      }
+      
+      return await response.json()
+    } catch (error) {
+      console.error('Erro ao cancelar requisição:', error)
+      throw error
+    }
+  }
+
+  // Métodos adicionais para compatibilidade com o hook
+  async approveRequisicao(id: number, userId: number): Promise<Requisicao> {
+    return this.aprovarRequisicao(id)
+  }
+
+  async rejectRequisicao(id: number, userId: number, observacoes?: string): Promise<Requisicao> {
+    return this.rejeitarRequisicao(id, observacoes)
+  }
+
+  async fulfillRequisicao(id: number, userId: number): Promise<Requisicao> {
+    return this.atenderRequisicao(id)
+  }
+
+  async cancelRequisicao(id: number, userId: number): Promise<Requisicao> {
+    return this.cancelarRequisicao(id)
+  }
+
   // Converter dados do backend para o formato usado no frontend
   convertToSupplyFormat(material: Material) {
     const getIcon = (categoria: string) => {
@@ -155,4 +352,4 @@ class AlmoxarifadoService {
 }
 
 export const almoxarifadoService = new AlmoxarifadoService()
-export type { Material, MovimentacaoEstoque }
+export type { Material, MovimentacaoEstoque, Requisicao, RequisicaoCreate, RequisicaoItem }

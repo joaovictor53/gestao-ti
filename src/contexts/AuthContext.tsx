@@ -12,7 +12,7 @@ interface AuthContextType {
   canAccessInventory: () => boolean
   canAccessUsers: () => boolean
   canAccessWarehouse: () => boolean
-  getWarehouseAccess: () => 'full' | 'cleaning_only' | 'none'
+  getWarehouseAccess: () => 'full' | 'cleaning_only' | 'office_only'
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined)
@@ -128,8 +128,8 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     return userType === 'admin' || userType === 'rh' || userType === 'servicos_gerais'
   }
 
-  const getWarehouseAccess = (): 'full' | 'cleaning_only' | 'none' => {
-    if (!user) return 'none'
+  const getWarehouseAccess = (): 'full' | 'cleaning_only' | 'office_only' => {
+    if (!user) return 'office_only'
     const userType = user.tipo || 'usuario'
     
     if (userType === 'admin' || userType === 'rh') {
@@ -137,7 +137,8 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     } else if (userType === 'servicos_gerais') {
       return 'cleaning_only'
     }
-    return 'none'
+    // Usuários comuns podem solicitar materiais de expediente
+    return 'office_only'
   }
 
   const isAuthenticated = !!user && !!getAuthToken()

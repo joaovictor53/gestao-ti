@@ -17,6 +17,7 @@ import {
 import { Trash2 } from "lucide-react"
 import type { Supply } from "@/lib/data"
 import { useSupplyActions } from "@/actions/supply-actions"
+import { useToast } from "@/hooks/use-toast"
 
 interface DeleteSupplyDialogProps {
   supply: Supply
@@ -26,10 +27,23 @@ interface DeleteSupplyDialogProps {
 
 export function DeleteSupplyDialog({ supply, onSuccess, trigger }: DeleteSupplyDialogProps) {
   const { deleteSupply } = useSupplyActions()
+  const { toast } = useToast()
 
-  const handleDelete = () => {
-    deleteSupply(supply.id)
-    onSuccess?.()
+  const handleDelete = async () => {
+    try {
+      await deleteSupply(supply.id)
+      toast({
+        title: 'Suprimento excluído',
+        description: `"${supply.name}" (ID ${supply.id}) foi excluído com sucesso.`,
+      })
+      onSuccess?.()
+    } catch (error: any) {
+      toast({
+        title: 'Erro ao excluir suprimento',
+        description: error?.message || 'Não foi possível excluir o suprimento. Tente novamente.',
+        variant: 'destructive',
+      })
+    }
   }
 
   return (

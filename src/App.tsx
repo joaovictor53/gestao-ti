@@ -15,8 +15,10 @@ import Departments from "./pages/departments/Departments";
 import Notifications from "./pages/notifications/Notifications";
 import Login from "./pages/login/Login";
 import NotFound from "./pages/notfound/NotFound";
-import { MaterialExpediente, MaterialLimpeza } from "./pages/warehouse";
+import { MaterialLimpeza } from "./pages/warehouse";
+import { MaterialExpediente } from "./pages/warehouse";
 import Knowledge from "./pages/knowledge/knowledge";
+import Requisitions from "./pages/requisitions/Requisitions";
 import { ThemeProvider } from "./components/ThemeProvider"; // 1. Importe o novo componente
 import { DashboardLayout } from "./components/DashboardLayout";
 
@@ -150,6 +152,16 @@ const App = () => (
                       <Knowledge />
                     </DashboardLayout>
                   </AccessControlRoute>
+                }
+              />
+              <Route
+                path="/requisitions"
+                element={
+                  <ProtectedRoute requiredPermission="usuario">
+                    <DashboardLayout>
+                      <Requisitions />
+                    </DashboardLayout>
+                  </ProtectedRoute>
                 }
               />
               {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}

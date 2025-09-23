@@ -1,49 +1,103 @@
-"use client"
+"use client";
 
-import type React from "react"
-
-import { useState } from "react"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { Textarea } from "@/components/ui/textarea"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
-import { Edit } from "lucide-react"
-import type { Equipment } from "@/lib/data"
-import { useEquipmentActions } from "@/actions/equipment-actions"
-import { useUserActions } from "@/actions/user-actions"
+import type React from "react";
+import { useState, useEffect } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import { Edit } from "lucide-react";
+import type { Equipment, EquipmentUpdate } from "@/lib/api";
+import { useUpdateEquipment } from "@/hooks/use-equipments"; // Importar o novo hook
+import { useUsuarios } from "@/hooks/use-usuarios"; // Usar o hook de usuários para a lista
+import { useMarcas } from "@/hooks/use-marcas";
+import { useModelos } from "@/hooks/use-modelos";
 
 interface EditEquipmentFormProps {
-  equipment: Equipment
-  onSuccess?: () => void
-  trigger?: React.ReactNode
+  equipment: Equipment;
+  onSuccess?: () => void;
+  trigger?: React.ReactNode;
 }
 
-export function EditEquipmentForm({ equipment, onSuccess, trigger }: EditEquipmentFormProps) {
-  const [open, setOpen] = useState(false)
-  const { updateEquipment } = useEquipmentActions()
-  const { users } = useUserActions()
+export function EditEquipmentForm({
+  equipment,
+  onSuccess,
+  trigger,
+}: EditEquipmentFormProps) {
+  const [open, setOpen] = useState(false);
+  const updateMutation = useUpdateEquipment();
+  const { data: users = [] } = useUsuarios();
+  const { data: marcas = [] } = useMarcas(true);
+  const { data: modelos = [] } = useModelos(undefined, true);
+
   const [formData, setFormData] = useState({
-    type: equipment.type,
-    name: equipment.name,
-    brand: equipment.brand,
-    model: equipment.model,
-    serialNumber: equipment.serialNumber,
-    user: equipment.user,
-    userId: equipment.userId,
-    location: equipment.location,
-    purchaseDate: equipment.purchaseDate,
+    tipo: equipment.tipo,
+    nome: equipment.nome,
+    marca_id: equipment.marca_id?.toString() || "",
+    modelo_id: equipment.modelo_id?.toString() || "",
+    codigo_patrimonio: equipment.codigo_patrimonio || "",
+    numero_serie: equipment.numero_serie || "",
+    usuario_responsavel_id: equipment.usuario_responsavel_id?.toString() || "",
+    localizacao: equipment.localizacao || "",
+    data_aquisicao: equipment.data_aquisicao
+      ? new Date(equipment.data_aquisicao).toISOString().split("T")[0]
+      : "",
     status: equipment.status,
-    notes: equipment.notes || "",
-  })
+    observacoes: equipment.observacoes || "",
+    manutencao_preventiva_dias:
+      equipment.manutencao_preventiva_dias?.toString() || "",
+    proxima_manutencao: equipment.proxima_manutencao
+      ? new Date(equipment.proxima_manutencao).toISOString().split("T")[0]
+      : "",
+  });
+
+  // Filtrar modelos baseado na marca selecionada
+  const modelosFiltrados = modelos.filter((modelo) =>
+    formData.marca_id ? modelo.marca_id === parseInt(formData.marca_id) : false
+  );
+
+  // Reset modelo quando marca muda
+  useEffect(() => {
+    if (formData.marca_id) {
+      setFormData((prev) => ({ ...prev, modelo_id: "" }));
+    }
+  }, [formData.marca_id]);
 
   const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault()
-    updateEquipment(equipment.id, formData)
-    setOpen(false)
-    onSuccess?.()
-  }
+    e.preventDefault();
+
+    const payload: EquipmentUpdate = {
+      ...formData,
+      modelo_id: formData.modelo_id ? parseInt(formData.modelo_id) : undefined,
+      usuario_responsavel_id: formData.usuario_responsavel_id
+        ? parseInt(formData.usuario_responsavel_id)
+        : undefined,
+    };
+
+    updateMutation.mutate(
+      { id: equipment.id, data: payload },
+      {
+        onSuccess: () => {
+          setOpen(false);
+          onSuccess?.();
+        },
+      }
+    );
+  };
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -57,28 +111,28 @@ export function EditEquipmentForm({ equipment, onSuccess, trigger }: EditEquipme
       </DialogTrigger>
       <DialogContent className="max-w-2xl">
         <DialogHeader>
-          <DialogTitle>Editar Equipamento {equipment.id}</DialogTitle>
+          <DialogTitle>Editar Equipamento #{equipment.id}</DialogTitle>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid grid-cols-2 gap-4">
             <div>
               <Label htmlFor="type">Tipo</Label>
               <Select
-                value={formData.type}
-                onValueChange={(value) => setFormData((prev) => ({ ...prev, type: value }))}
+                value={formData.tipo}
+                onValueChange={(value) =>
+                  setFormData((prev) => ({ ...prev, tipo: value }))
+                }
               >
                 <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="Computador">Computador</SelectItem>
-                  <SelectItem value="Notebook">Notebook</SelectItem>
-                  <SelectItem value="Celular">Celular</SelectItem>
-                  <SelectItem value="Tablet">Tablet</SelectItem>
-                  <SelectItem value="Impressora">Impressora</SelectItem>
-                  <SelectItem value="Monitor">Monitor</SelectItem>
-                  <SelectItem value="Servidor">Servidor</SelectItem>
-                  <SelectItem value="Outros">Outros</SelectItem>
+                  <SelectItem value="DESKTOP">Computador (Desktop)</SelectItem>
+                  <SelectItem value="NOTEBOOK">Notebook</SelectItem>
+                  <SelectItem value="IMPRESSORA">Impressora</SelectItem>
+                  <SelectItem value="MONITOR">Monitor</SelectItem>
+                  <SelectItem value="SERVIDOR">Servidor</SelectItem>
+                  <SelectItem value="OUTRO">Outros</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -86,15 +140,17 @@ export function EditEquipmentForm({ equipment, onSuccess, trigger }: EditEquipme
               <Label htmlFor="status">Status</Label>
               <Select
                 value={formData.status}
-                onValueChange={(value: any) => setFormData((prev) => ({ ...prev, status: value }))}
+                onValueChange={(value: any) =>
+                  setFormData((prev) => ({ ...prev, status: value }))
+                }
               >
                 <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="Ativo">Ativo</SelectItem>
-                  <SelectItem value="Manutenção">Manutenção</SelectItem>
-                  <SelectItem value="Inativo">Inativo</SelectItem>
+                  <SelectItem value="ATIVO">Ativo</SelectItem>
+                  <SelectItem value="MANUTENCAO">Manutenção</SelectItem>
+                  <SelectItem value="INATIVO">Inativo</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -104,30 +160,61 @@ export function EditEquipmentForm({ equipment, onSuccess, trigger }: EditEquipme
             <Label htmlFor="name">Nome do Equipamento</Label>
             <Input
               id="name"
-              value={formData.name}
-              onChange={(e) => setFormData((prev) => ({ ...prev, name: e.target.value }))}
+              value={formData.nome}
+              onChange={(e) =>
+                setFormData((prev) => ({ ...prev, nome: e.target.value }))
+              }
               required
             />
           </div>
 
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <Label htmlFor="brand">Marca</Label>
-              <Input
-                id="brand"
-                value={formData.brand}
-                onChange={(e) => setFormData((prev) => ({ ...prev, brand: e.target.value }))}
-                required
-              />
+              <Label htmlFor="marca">Marca</Label>
+              <Select
+                value={formData.marca_id}
+                onValueChange={(value) =>
+                  setFormData((prev) => ({ ...prev, marca_id: value }))
+                }
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Selecione uma marca" />
+                </SelectTrigger>
+                <SelectContent>
+                  {marcas.map((marca) => (
+                    <SelectItem key={marca.id} value={marca.id.toString()}>
+                      {marca.nome}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
             <div>
-              <Label htmlFor="model">Modelo</Label>
-              <Input
-                id="model"
-                value={formData.model}
-                onChange={(e) => setFormData((prev) => ({ ...prev, model: e.target.value }))}
-                required
-              />
+              <Label htmlFor="modelo">Modelo</Label>
+              <Select
+                value={formData.modelo_id}
+                onValueChange={(value) =>
+                  setFormData((prev) => ({ ...prev, modelo_id: value }))
+                }
+                disabled={!formData.marca_id}
+              >
+                <SelectTrigger>
+                  <SelectValue
+                    placeholder={
+                      formData.marca_id
+                        ? "Selecione um modelo"
+                        : "Selecione uma marca primeiro"
+                    }
+                  />
+                </SelectTrigger>
+                <SelectContent>
+                  {modelosFiltrados.map((modelo) => (
+                    <SelectItem key={modelo.id} value={modelo.id.toString()}>
+                      {modelo.nome}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
           </div>
 
@@ -135,36 +222,40 @@ export function EditEquipmentForm({ equipment, onSuccess, trigger }: EditEquipme
             <Label htmlFor="serialNumber">Número de Série</Label>
             <Input
               id="serialNumber"
-              value={formData.serialNumber}
-              onChange={(e) => setFormData((prev) => ({ ...prev, serialNumber: e.target.value }))}
-              required
+              value={formData.numero_serie}
+              onChange={(e) =>
+                setFormData((prev) => ({
+                  ...prev,
+                  numero_serie: e.target.value,
+                }))
+              }
             />
           </div>
 
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <Label htmlFor="user">Usuário</Label>
+              <Label htmlFor="user">Usuário Responsável</Label>
               <Select
-                value={formData.user}
+                value={formData.usuario_responsavel_id}
                 onValueChange={(value) => {
-                  const selectedUser = users.find((u) => u.name === value)
                   setFormData((prev) => ({
                     ...prev,
-                    user: value,
-                    userId: selectedUser?.id || "",
-                  }))
+                    usuario_responsavel_id: value,
+                  }));
                 }}
               >
                 <SelectTrigger>
-                  <SelectValue />
+                  <SelectValue placeholder="Selecione um usuário" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="Compartilhado">Compartilhado</SelectItem>
-                  {users.map((user) => (
-                    <SelectItem key={user.id} value={user.name}>
-                      {user.name}
-                    </SelectItem>
-                  ))}
+                  {/* filtrar por usuario ativo */}
+                  {users
+                    .filter((user) => user.ativo)
+                    .map((user) => (
+                      <SelectItem key={user.id} value={user.id.toString()}>
+                        {user.nome}
+                      </SelectItem>
+                    ))}
                 </SelectContent>
               </Select>
             </div>
@@ -172,9 +263,13 @@ export function EditEquipmentForm({ equipment, onSuccess, trigger }: EditEquipme
               <Label htmlFor="location">Localização</Label>
               <Input
                 id="location"
-                value={formData.location}
-                onChange={(e) => setFormData((prev) => ({ ...prev, location: e.target.value }))}
-                required
+                value={formData.localizacao}
+                onChange={(e) =>
+                  setFormData((prev) => ({
+                    ...prev,
+                    localizacao: e.target.value,
+                  }))
+                }
               />
             </div>
           </div>
@@ -184,33 +279,81 @@ export function EditEquipmentForm({ equipment, onSuccess, trigger }: EditEquipme
             <Input
               id="purchaseDate"
               type="date"
-              value={formData.purchaseDate}
-              onChange={(e) => setFormData((prev) => ({ ...prev, purchaseDate: e.target.value }))}
-              required
+              value={formData.data_aquisicao}
+              onChange={(e) =>
+                setFormData((prev) => ({
+                  ...prev,
+                  data_aquisicao: e.target.value,
+                }))
+              }
             />
+          </div>
+
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <Label htmlFor="manutencao_preventiva_dias">
+                Manutenção Preventiva (dias)
+              </Label>
+              <Input
+                id="manutencao_preventiva_dias"
+                type="number"
+                value={formData.manutencao_preventiva_dias}
+                onChange={(e) =>
+                  setFormData((prev) => ({
+                    ...prev,
+                    manutencao_preventiva_dias: e.target.value,
+                  }))
+                }
+                placeholder="Ex: 90"
+                min="1"
+              />
+            </div>
+            <div>
+              <Label htmlFor="proxima_manutencao">Próxima Manutenção</Label>
+              <Input
+                id="proxima_manutencao"
+                type="date"
+                value={formData.proxima_manutencao}
+                onChange={(e) =>
+                  setFormData((prev) => ({
+                    ...prev,
+                    proxima_manutencao: e.target.value,
+                  }))
+                }
+              />
+            </div>
           </div>
 
           <div>
             <Label htmlFor="notes">Observações</Label>
             <Textarea
               id="notes"
-              value={formData.notes}
-              onChange={(e) => setFormData((prev) => ({ ...prev, notes: e.target.value }))}
+              value={formData.observacoes}
+              onChange={(e) =>
+                setFormData((prev) => ({
+                  ...prev,
+                  observacoes: e.target.value,
+                }))
+              }
               placeholder="Observações adicionais sobre o equipamento"
               rows={3}
             />
           </div>
 
           <div className="flex justify-end gap-2 pt-4">
-            <Button type="button" variant="outline" onClick={() => setOpen(false)}>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setOpen(false)}
+            >
               Cancelar
             </Button>
-            <Button type="submit" className="bg-blue-600 hover:bg-blue-700">
-              Atualizar Equipamento
+            <Button type="submit" disabled={updateMutation.isPending}>
+              {updateMutation.isPending ? "Salvando..." : "Salvar Alterações"}
             </Button>
           </div>
         </form>
       </DialogContent>
     </Dialog>
-  )
+  );
 }

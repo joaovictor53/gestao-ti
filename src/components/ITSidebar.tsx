@@ -13,6 +13,7 @@ import {
   Droplets,
   ChevronDown,
   Contact,
+  ClipboardList,
 } from "lucide-react";
 import { NavLink, useLocation } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
@@ -39,7 +40,12 @@ const allItems = [
     icon: LayoutDashboard,
     permission: "usuario" as const,
   },
-
+  {
+    title: "Requisições",
+    url: "/requisitions",
+    icon: ClipboardList,
+    permission: "usuario" as const,
+  },
   {
     title: "Inventário TI",
     url: "/inventory",

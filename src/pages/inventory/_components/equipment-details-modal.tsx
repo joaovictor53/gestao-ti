@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 import { Eye, User, Calendar, MapPin, Hash, Package } from "lucide-react"
-import type { Equipment } from "@/lib/data"
+import type { Equipment } from "@/lib/api"
 import { EditEquipmentForm } from "./edit-equipment-form"
 import { DeleteEquipmentDialog } from "./delete-equipment-dialog"
 
@@ -38,7 +38,7 @@ export function EquipmentDetailsModal({ equipment, onUpdate }: EquipmentDetailsM
       <DialogContent className="max-w-2xl">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            {equipment.name}
+            {equipment.nome}
             <Badge className={getStatusColor(equipment.status)}>{equipment.status}</Badge>
           </DialogTitle>
         </DialogHeader>
@@ -55,54 +55,54 @@ export function EquipmentDetailsModal({ equipment, onUpdate }: EquipmentDetailsM
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <h4 className="font-medium mb-1">Tipo</h4>
-                  <p className="text-gray-700">{equipment.type}</p>
+                  <p className="text-gray-700">{equipment.tipo}</p>
                 </div>
                 <div>
                   <h4 className="font-medium mb-1">Marca</h4>
-                  <p className="text-gray-700">{equipment.brand}</p>
+                  <p className="text-gray-700">{equipment.marca}</p>
                 </div>
                 <div>
                   <h4 className="font-medium mb-1">Modelo</h4>
-                  <p className="text-gray-700">{equipment.model}</p>
+                  <p className="text-gray-700">{equipment.modelo}</p>
                 </div>
                 <div>
                   <h4 className="font-medium mb-1 flex items-center gap-1">
                     <Hash className="h-4 w-4" />
                     Número de Série
                   </h4>
-                  <p className="text-gray-700">{equipment.serialNumber}</p>
+                  <p className="text-gray-700">{equipment.numero_serie}</p>
                 </div>
                 <div>
                   <h4 className="font-medium mb-1 flex items-center gap-1">
                     <User className="h-4 w-4" />
-                    Usuário
+                    Usuário Responsável
                   </h4>
-                  <p className="text-gray-700">{equipment.user}</p>
+                  <p className="text-gray-700">{equipment.usuario_responsavel?.nome}</p>
                 </div>
                 <div>
                   <h4 className="font-medium mb-1 flex items-center gap-1">
                     <MapPin className="h-4 w-4" />
                     Localização
                   </h4>
-                  <p className="text-gray-700">{equipment.location}</p>
+                  <p className="text-gray-700">{equipment.localizacao}</p>
                 </div>
                 <div>
                   <h4 className="font-medium mb-1 flex items-center gap-1">
                     <Calendar className="h-4 w-4" />
-                    Data de Compra
+                    Data de Aquisição
                   </h4>
-                  <p className="text-gray-700">{equipment.purchaseDate}</p>
+                  <p className="text-gray-700">{equipment.data_aquisicao}</p>
                 </div>
                 <div>
                   <h4 className="font-medium mb-1">Última Atualização</h4>
-                  <p className="text-gray-700">{equipment.lastUpdate}</p>
+                  <p className="text-gray-700">{equipment.atualizadoEm}</p>
                 </div>
               </div>
 
-              {equipment.notes && (
+              {equipment.observacoes && (
                 <div className="mt-4">
                   <h4 className="font-medium mb-1">Observações</h4>
-                  <p className="text-gray-700">{equipment.notes}</p>
+                  <p className="text-gray-700">{equipment.observacoes}</p>
                 </div>
               )}
             </CardContent>

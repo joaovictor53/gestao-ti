@@ -1,2 +1,2 @@
-export { MaterialExpediente } from './MaterialExpediente';
-export { MaterialLimpeza } from './MaterialLimpeza';
+export { default as MaterialExpediente } from './MaterialExpediente';
+export { default as MaterialLimpeza } from './MaterialLimpeza';
