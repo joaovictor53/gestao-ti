@@ -1,70 +1,81 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Plus, Filter, Search, Eye, Edit, Trash2, MessageSquare } from "lucide-react"
+import { Plus, Filter, Search, Eye, Edit, Trash2, MessageSquare, Loader2 } from "lucide-react"
 import { Input } from "@/components/ui/input"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Separator } from "@/components/ui/separator"
 import { Textarea } from "@/components/ui/textarea"
 import { useToast } from "@/hooks/use-toast"
-import { useState } from "react"
+import { useChamados, useCreateChamado, useUpdateChamado, useDeleteChamado } from "@/hooks/use-chamados"
+import { type Chamado } from "@/lib/api"
+import { useState, useMemo } from "react"
+import Comments from "@/components/Comments"
+import { useAuth } from "@/contexts/AuthContext"
 
-const tickets = [
-  {
-    id: "#001",
-    title: "Problema na impressora do setor fiscal",
-    description: "A impressora HP LaserJet do setor fiscal não está funcionando. Apresenta erro de papel atolado mesmo com a bandeja vazia.",
-    user: "João Silva",
-    status: "Aberto",
-    priority: "Média",
-    created: "2024-01-15",
-    category: "Hardware",
-    assignedTo: "Carlos Tech"
-  },
-  {
-    id: "#002",
-    title: "Lentidão no sistema de vendas",
-    description: "O sistema de vendas está muito lento, principalmente no módulo de relatórios. Os usuários estão reportando demora de mais de 2 minutos para gerar relatórios simples.",
-    user: "Maria Santos",
-    status: "Em Andamento",
-    priority: "Alta",
-    created: "2024-01-14",
-    category: "Software",
-    assignedTo: "Carlos Tech"
-  },
-  {
-    id: "#003",
-    title: "Acesso negado ao servidor de arquivos",
-    description: "Usuários do departamento de vendas não conseguem acessar a pasta compartilhada no servidor. Erro de permissão negada.",
-    user: "Carlos Tech",
-    status: "Resolvido",
-    priority: "Crítica",
-    created: "2024-01-13",
-    category: "Rede",
-    assignedTo: "Carlos Tech"
-  },
-  {
-    id: "#004",
-    title: "Solicitação de novo software",
-    description: "Solicitação para instalação do software Adobe Photoshop para o designer gráfico da empresa.",
-    user: "Ana Costa",
-    status: "Pendente",
-    priority: "Baixa",
-    created: "2024-01-12",
-    category: "Software",
-    assignedTo: null
-  }
-]
+// Mapeamento de status e prioridades entre frontend e backend
+const statusMap = {
+  'ABERTO': 'Aberto',
+  'EM_ANDAMENTO': 'Em Andamento', 
+  'RESOLVIDO': 'Resolvido',
+  'FECHADO': 'Fechado'
+} as const
+
+const priorityMap = {
+  'BAIXA': 'Baixa',
+  'MEDIA': 'Média',
+  'ALTA': 'Alta', 
+  'CRITICA': 'Crítica'
+} as const
+
+const reverseStatusMap = Object.fromEntries(
+  Object.entries(statusMap).map(([k, v]) => [v, k])
+) as Record<string, keyof typeof statusMap>
+
+const reversePriorityMap = Object.fromEntries(
+  Object.entries(priorityMap).map(([k, v]) => [v, k])
+) as Record<string, keyof typeof priorityMap>
+
+const formatDate = (dateString: string) => {
+  return new Date(dateString).toLocaleDateString('pt-BR', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit'
+  })
+}
 
 const Tickets = () => {
-  const [ticketsList, setTicketsList] = useState(tickets)
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false)
   const [isEditModalOpen, setIsEditModalOpen] = useState(false)
   const [isViewModalOpen, setIsViewModalOpen] = useState(false)
-  const [editingTicket, setEditingTicket] = useState<any>(null)
-  const [selectedTicket, setSelectedTicket] = useState<any>(null)
+  const [editingTicket, setEditingTicket] = useState<Chamado | null>(null)
+  const [selectedTicket, setSelectedTicket] = useState<Chamado | null>(null)
+  
+  const { data: chamados = [], isLoading, error } = useChamados()
+  const createMutation = useCreateChamado()
+  const updateMutation = useUpdateChamado()
+  const deleteMutation = useDeleteChamado()
   const { toast } = useToast()
+  const { user, hasPermission } = useAuth()
+
+  // Filtrar chamados baseado no departamento do usuário
+  const filteredChamados = useMemo(() => {
+    if (!user) return []
+    
+    // Admins e técnicos veem todos os chamados
+    if (hasPermission('admin') || hasPermission('tecnico')) {
+      return chamados
+    }
+    
+    // Usuários normais veem apenas chamados do seu departamento
+    return chamados.filter(chamado => 
+      chamado.departamento?.id === user.departamento_id
+    )
+  }, [chamados, user, hasPermission])
   const getStatusColor = (status: string) => {
     switch (status) {
       case "Aberto":
@@ -73,7 +84,7 @@ const Tickets = () => {
         return "bg-primary text-primary-foreground"
       case "Resolvido":
         return "bg-success text-success-foreground"
-      case "Pendente":
+      case "Fechado":
         return "bg-muted text-muted-foreground"
       default:
         return "bg-muted text-muted-foreground"
@@ -95,52 +106,76 @@ const Tickets = () => {
     }
   }
 
-  const handleViewTicket = (ticket: any) => {
+
+
+  const handleViewTicket = (ticket: Chamado) => {
     setSelectedTicket(ticket)
     setIsViewModalOpen(true)
   }
 
-  const handleEditTicket = (ticket: any) => {
+  const handleEditTicket = (ticket: Chamado) => {
     setEditingTicket(ticket)
     setIsEditModalOpen(true)
   }
 
-  const handleDeleteTicket = (ticket: any) => {
-    setTicketsList(prev => prev.filter(t => t.id !== ticket.id))
-    toast({
-      title: "Ticket excluído",
-      description: `Ticket ${ticket.id} foi excluído com sucesso.`,
-    })
+  const handleDeleteTicket = (ticket: Chamado) => {
+    deleteMutation.mutate(ticket.id)
   }
 
   const handleCreateTicket = (formData: any) => {
-    const newTicket = {
-      ...formData,
-      id: `#${String(Date.now()).slice(-3)}`,
-      created: new Date().toISOString().split('T')[0]
+    const payload = {
+      titulo: formData.title,
+      descricao: formData.description,
+      status: reverseStatusMap[formData.status] || 'ABERTO',
+      prioridade: reversePriorityMap[formData.priority] || 'MEDIA'
     }
     
-    setTicketsList(prev => [newTicket, ...prev])
-    setIsCreateModalOpen(false)
-    toast({
-      title: "Ticket criado",
-      description: `Ticket ${newTicket.id} foi criado com sucesso.`,
+    createMutation.mutate(payload, {
+      onSuccess: () => {
+        setIsCreateModalOpen(false)
+      }
     })
   }
 
   const handleUpdateTicket = (formData: any) => {
-    const updatedTicket = {
-      ...editingTicket,
-      ...formData
+    if (!editingTicket) return
+    
+    const payload = {
+      titulo: formData.title,
+      descricao: formData.description,
+      status: reverseStatusMap[formData.status],
+      prioridade: reversePriorityMap[formData.priority]
     }
     
-    setTicketsList(prev => prev.map(t => t.id === editingTicket.id ? updatedTicket : t))
-    setIsEditModalOpen(false)
-    setEditingTicket(null)
-    toast({
-      title: "Ticket atualizado",
-      description: `Ticket ${updatedTicket.id} foi atualizado com sucesso.`,
-    })
+    updateMutation.mutate(
+      { id: editingTicket.id, data: payload },
+      {
+        onSuccess: () => {
+          setIsEditModalOpen(false)
+          setEditingTicket(null)
+        }
+      }
+    )
+  }
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center h-64">
+        <Loader2 className="h-8 w-8 animate-spin" />
+        <span className="ml-2">Carregando chamados...</span>
+      </div>
+    )
+  }
+
+  if (error) {
+    return (
+      <div className="text-center text-destructive p-8">
+        <p>Erro ao carregar chamados: {error.message}</p>
+        <Button onClick={() => window.location.reload()} className="mt-4">
+          Tentar novamente
+        </Button>
+      </div>
+    )
   }
 
   return (
@@ -179,68 +214,86 @@ const Tickets = () => {
         </CardHeader>
         <CardContent>
           <div className="space-y-4">
-            {ticketsList.map((ticket) => (
-              <div key={ticket.id} className="border rounded-lg p-4 hover:bg-accent/50 transition-colors">
-                <div className="flex items-start justify-between">
-                  <div className="space-y-2 flex-1">
-                    <div className="flex items-center gap-3">
-                      <span className="font-medium text-primary">{ticket.id}</span>
-                      <Badge variant="outline">{ticket.category}</Badge>
-                      {ticket.assignedTo && (
-                        <Badge variant="secondary">Atribuído: {ticket.assignedTo}</Badge>
-                      )}
+            {filteredChamados.length === 0 ? (
+              <div className="text-center py-8 text-muted-foreground">
+                <p>Nenhum chamado encontrado.</p>
+                <Button 
+                  onClick={() => setIsCreateModalOpen(true)}
+                  className="mt-4"
+                >
+                  Criar primeiro chamado
+                </Button>
+              </div>
+            ) : (
+              filteredChamados.map((chamado) => (
+                <div key={chamado.id} className="border rounded-lg p-4 hover:bg-accent/50 transition-colors">
+                  <div className="flex items-start justify-between">
+                    <div className="space-y-2 flex-1">
+                      <div className="flex items-center gap-3">
+                        <span className="font-medium text-primary">#{chamado.id}</span>
+                        <Badge variant="outline">Chamado</Badge>
+                      </div>
+                      <h3 className="font-medium">{chamado.titulo}</h3>
+                      <p className="text-sm text-muted-foreground">
+                        Criado em {formatDate(chamado.criadoEm)}
+                        {chamado.atualizadoEm && chamado.atualizadoEm !== chamado.criadoEm && (
+                          <span> • Atualizado em {formatDate(chamado.atualizadoEm)}</span>
+                        )}
+                      </p>
                     </div>
-                    <h3 className="font-medium">{ticket.title}</h3>
-                    <p className="text-sm text-muted-foreground">
-                      Criado por {ticket.user} em {ticket.created}
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Badge className={getPriorityColor(ticket.priority)}>
-                      {ticket.priority}
-                    </Badge>
-                    <Badge className={getStatusColor(ticket.status)}>
-                      {ticket.status}
-                    </Badge>
-                    <div className="flex gap-1">
-                      <Button 
-                        variant="outline" 
-                        size="sm"
-                        onClick={() => handleViewTicket(ticket)}
-                      >
-                        <Eye className="h-4 w-4" />
-                      </Button>
-                      <Button 
-                        variant="outline" 
-                        size="sm"
-                        onClick={() => handleEditTicket(ticket)}
-                      >
-                        <Edit className="h-4 w-4" />
-                      </Button>
-                      <Button 
-                        variant="outline" 
-                        size="sm" 
-                        className="text-destructive hover:text-destructive"
-                        onClick={() => handleDeleteTicket(ticket)}
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
+                    <div className="flex items-center gap-2">
+                      <Badge className={getPriorityColor(priorityMap[chamado.prioridade])}>
+                        {priorityMap[chamado.prioridade]}
+                      </Badge>
+                      <Badge className={getStatusColor(statusMap[chamado.status])}>
+                        {statusMap[chamado.status]}
+                      </Badge>
+                      <div className="flex gap-1">
+                        <Button 
+                          variant="outline" 
+                          size="sm"
+                          onClick={() => handleViewTicket(chamado)}
+                        >
+                          <Eye className="h-4 w-4" />
+                        </Button>
+                        {(hasPermission('admin') || hasPermission('tecnico')) && (
+                          <>
+                            <Button 
+                              variant="outline" 
+                              size="sm"
+                              onClick={() => handleEditTicket(chamado)}
+                              disabled={updateMutation.isPending}
+                            >
+                              <Edit className="h-4 w-4" />
+                            </Button>
+                            <Button 
+                              variant="outline" 
+                              size="sm" 
+                              className="text-destructive hover:text-destructive"
+                              onClick={() => handleDeleteTicket(chamado)}
+                              disabled={deleteMutation.isPending}
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          </>
+                        )}
+                      </div>
                     </div>
                   </div>
                 </div>
-              </div>
-            ))}
+              ))
+            )}
           </div>
         </CardContent>
       </Card>
 
       {/* View Modal */}
       <Dialog open={isViewModalOpen} onOpenChange={setIsViewModalOpen}>
-        <DialogContent className="max-w-3xl">
+        <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <MessageSquare className="h-5 w-5" />
-              {selectedTicket?.id} - {selectedTicket?.title}
+              #{selectedTicket?.id} - {selectedTicket?.titulo}
             </DialogTitle>
           </DialogHeader>
           
@@ -249,41 +302,37 @@ const Tickets = () => {
               <div className="flex items-start justify-between">
                 <div className="space-y-2">
                   <div className="flex items-center gap-3">
-                    <Badge variant="outline">{selectedTicket.category}</Badge>
-                    <Badge className={getPriorityColor(selectedTicket.priority)}>
-                      {selectedTicket.priority}
+                    <Badge variant="outline">Chamado</Badge>
+                    <Badge className={getPriorityColor(priorityMap[selectedTicket.prioridade])}>
+                      {priorityMap[selectedTicket.prioridade]}
                     </Badge>
-                    <Badge className={getStatusColor(selectedTicket.status)}>
-                      {selectedTicket.status}
+                    <Badge className={getStatusColor(statusMap[selectedTicket.status])}>
+                      {statusMap[selectedTicket.status]}
                     </Badge>
                   </div>
-                  {selectedTicket.assignedTo && (
-                    <p className="text-sm text-muted-foreground">
-                      Atribuído para: <span className="font-medium">{selectedTicket.assignedTo}</span>
-                    </p>
-                  )}
                 </div>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div className="space-y-4">
-                  <h4 className="font-semibold">Informações do Ticket</h4>
+                  <h4 className="font-semibold">Informações do Chamado</h4>
                   <div className="space-y-2 text-sm">
-                    <p><span className="font-medium">Criado por:</span> {selectedTicket.user}</p>
-                    <p><span className="font-medium">Data de criação:</span> {selectedTicket.created}</p>
-                    <p><span className="font-medium">Categoria:</span> {selectedTicket.category}</p>
-                    <p><span className="font-medium">Prioridade:</span> {selectedTicket.priority}</p>
-                    <p><span className="font-medium">Status:</span> {selectedTicket.status}</p>
+                    <p><span className="font-medium">ID:</span> #{selectedTicket.id}</p>
+                    <p><span className="font-medium">Título:</span> {selectedTicket.titulo}</p>
+                    <p><span className="font-medium">Data de criação:</span> {formatDate(selectedTicket.criadoEm)}</p>
+                    <p><span className="font-medium">Prioridade:</span> {priorityMap[selectedTicket.prioridade]}</p>
+                    <p><span className="font-medium">Status:</span> {statusMap[selectedTicket.status]}</p>
                   </div>
                 </div>
 
                 <div className="space-y-4">
-                  <h4 className="font-semibold">Atribuição</h4>
+                  <h4 className="font-semibold">Histórico</h4>
                   <div className="space-y-2 text-sm">
-                    <p>
-                      <span className="font-medium">Atribuído para:</span> 
-                      {selectedTicket.assignedTo ? selectedTicket.assignedTo : "Não atribuído"}
-                    </p>
+                    {selectedTicket.atualizadoEm && selectedTicket.atualizadoEm !== selectedTicket.criadoEm && (
+                      <p>
+                        <span className="font-medium">Última atualização:</span> {formatDate(selectedTicket.atualizadoEm)}
+                      </p>
+                    )}
                   </div>
                 </div>
               </div>
@@ -291,32 +340,43 @@ const Tickets = () => {
               <div className="space-y-4">
                 <h4 className="font-semibold">Descrição</h4>
                 <div className="p-4 bg-muted/50 rounded-lg">
-                  <p className="text-sm">{selectedTicket.description}</p>
+                  <p className="text-sm">{selectedTicket.descricao || 'Sem descrição'}</p>
                 </div>
+              </div>
+
+              <Separator />
+
+              {/* Seção de Comentários */}
+              <div className="space-y-4">
+                <Comments chamadoId={selectedTicket.id} />
               </div>
 
               <div className="flex justify-end gap-2 pt-4 border-t">
                 <Button variant="outline" onClick={() => setIsViewModalOpen(false)}>
                   Fechar
                 </Button>
-                <Button variant="outline" onClick={() => {
-                  setIsViewModalOpen(false)
-                  handleEditTicket(selectedTicket)
-                }}>
-                  <Edit className="h-4 w-4 mr-2" />
-                  Editar
-                </Button>
-                <Button 
-                  variant="outline" 
-                  className="text-destructive hover:text-destructive"
-                  onClick={() => {
-                    setIsViewModalOpen(false)
-                    handleDeleteTicket(selectedTicket)
-                  }}
-                >
-                  <Trash2 className="h-4 w-4 mr-2" />
-                  Excluir
-                </Button>
+                {(hasPermission('admin') || hasPermission('tecnico')) && (
+                  <>
+                    <Button variant="outline" onClick={() => {
+                      setIsViewModalOpen(false)
+                      handleEditTicket(selectedTicket)
+                    }}>
+                      <Edit className="h-4 w-4 mr-2" />
+                      Editar
+                    </Button>
+                    <Button 
+                      variant="outline" 
+                      className="text-destructive hover:text-destructive"
+                      onClick={() => {
+                        setIsViewModalOpen(false)
+                        handleDeleteTicket(selectedTicket)
+                      }}
+                    >
+                      <Trash2 className="h-4 w-4 mr-2" />
+                      Excluir
+                    </Button>
+                  </>
+                )}
               </div>
             </div>
           )}
@@ -352,20 +412,21 @@ const Tickets = () => {
 }
 
 const TicketForm = ({ initialData, onSubmit, onCancel, isEditing = false }: any) => {
+  const { user, hasPermission } = useAuth()
   const [formData, setFormData] = useState({
-    title: initialData?.title || '',
-    description: initialData?.description || '',
-    user: initialData?.user || '',
-    category: initialData?.category || 'Hardware',
-    priority: initialData?.priority || 'Média',
-    status: initialData?.status || 'Aberto',
-    assignedTo: initialData?.assignedTo || ''
+    title: initialData?.titulo || '',
+    description: initialData?.descricao || '',
+    priority: initialData ? priorityMap[initialData.prioridade] : 'Média',
+    status: initialData ? statusMap[initialData.status] : 'Aberto'
   })
 
   const handleSubmit = (e: any) => {
     e.preventDefault()
     onSubmit(formData)
   }
+
+  // Verificar se o usuário pode editar status
+  const canEditStatus = hasPermission('admin') || hasPermission('tecnico')
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
@@ -378,46 +439,6 @@ const TicketForm = ({ initialData, onSubmit, onCancel, isEditing = false }: any)
             onChange={(e) => setFormData(prev => ({ ...prev, title: e.target.value }))}
             required
           />
-        </div>
-
-        <div className="space-y-2">
-          <Label htmlFor="user">Usuário Solicitante</Label>
-          <Input
-            id="user"
-            value={formData.user}
-            onChange={(e) => setFormData(prev => ({ ...prev, user: e.target.value }))}
-            required
-          />
-        </div>
-
-        <div className="space-y-2">
-          <Label htmlFor="assignedTo">Atribuído para</Label>
-          <Input
-            id="assignedTo"
-            value={formData.assignedTo}
-            onChange={(e) => setFormData(prev => ({ ...prev, assignedTo: e.target.value }))}
-            placeholder="Nome do responsável"
-          />
-        </div>
-
-        <div className="space-y-2">
-          <Label htmlFor="category">Categoria</Label>
-          <Select 
-            value={formData.category} 
-            onValueChange={(value) => setFormData(prev => ({ ...prev, category: value }))}
-          >
-            <SelectTrigger>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="Hardware">Hardware</SelectItem>
-              <SelectItem value="Software">Software</SelectItem>
-              <SelectItem value="Rede">Rede</SelectItem>
-              <SelectItem value="Acesso">Acesso</SelectItem>
-              <SelectItem value="Email">Email</SelectItem>
-              <SelectItem value="Outros">Outros</SelectItem>
-            </SelectContent>
-          </Select>
         </div>
 
         <div className="space-y-2">
@@ -438,24 +459,40 @@ const TicketForm = ({ initialData, onSubmit, onCancel, isEditing = false }: any)
           </Select>
         </div>
 
-        <div className="space-y-2">
-          <Label htmlFor="status">Status</Label>
-          <Select 
-            value={formData.status} 
-            onValueChange={(value) => setFormData(prev => ({ ...prev, status: value }))}
-          >
-            <SelectTrigger>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="Aberto">Aberto</SelectItem>
-              <SelectItem value="Em Andamento">Em Andamento</SelectItem>
-              <SelectItem value="Pendente">Pendente</SelectItem>
-              <SelectItem value="Resolvido">Resolvido</SelectItem>
-              <SelectItem value="Fechado">Fechado</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
+        {canEditStatus && (
+          <div className="space-y-2">
+            <Label htmlFor="status">Status</Label>
+            <Select 
+              value={formData.status} 
+              onValueChange={(value) => setFormData(prev => ({ ...prev, status: value }))}
+            >
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="Aberto">Aberto</SelectItem>
+                <SelectItem value="Em Andamento">Em Andamento</SelectItem>
+                <SelectItem value="Resolvido">Resolvido</SelectItem>
+                <SelectItem value="Fechado">Fechado</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+        )}
+
+        {!canEditStatus && (
+          <div className="space-y-2">
+            <Label htmlFor="status">Status</Label>
+            <Input
+              id="status"
+              value="Aberto"
+              disabled
+              className="bg-muted"
+            />
+            <p className="text-xs text-muted-foreground">
+              Apenas técnicos e administradores podem alterar o status
+            </p>
+          </div>
+        )}
       </div>
 
       <div className="space-y-2">
