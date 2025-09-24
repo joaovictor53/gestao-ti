@@ -43,13 +43,9 @@ import {
   useToggleUsuarioStatus,
   useChangeUsuarioPassword,
 } from "@/hooks/use-usuarios";
-import {
-  useDepartamentos,
-  useCreateDepartamento,
-  useUpdateDepartamento,
-  useDeleteDepartamento,
-} from "@/hooks/use-departamentos";
+
 import { usePessoas, useConcederAcesso } from "@/hooks/use-people";
+import { useFuncoes } from "@/hooks/use-funcoes";
 import { type Usuario, type ConcederAcessoRequest } from "@/lib/api";
 import { useState } from "react";
 import {
@@ -72,6 +68,8 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Checkbox } from "@/components/ui/checkbox";
+import { useDepartamentos } from "@/hooks/use-departamentos";
 
 const formatDate = (dateString: string) => {
   return new Date(dateString).toLocaleDateString("pt-BR", {
@@ -88,7 +86,7 @@ interface UserFormData {
   email: string;
   departamento_id: string;
   senha?: string;
-  tipo?: string;
+  funcao_ids: number[];
 }
 
 const UserForm = ({
@@ -103,12 +101,13 @@ const UserForm = ({
   isEditing?: boolean;
 }) => {
   const { data: departamentos = [] } = useDepartamentos();
+  const { data: funcoes = [] } = useFuncoes();
   const [formData, setFormData] = useState<UserFormData>({
     nome: initialData?.nome || "",
     email: initialData?.email || "",
     departamento_id: initialData?.departamento_id?.toString() || "",
     senha: "",
-    tipo: initialData?.tipo || "usuario",
+    funcao_ids: initialData?.funcoes?.map((f: any) => f.id) || [],
   });
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -166,24 +165,28 @@ const UserForm = ({
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="tipo">Tipo de Usuário</Label>
-          <Select
-            value={formData.tipo}
-            onValueChange={(value) =>
-              setFormData((prev) => ({ ...prev, tipo: value }))
-            }
-          >
-            <SelectTrigger>
-              <SelectValue placeholder="Selecione o tipo" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="admin">Administrador</SelectItem>
-              <SelectItem value="tecnico">Técnico</SelectItem>
-              <SelectItem value="usuario">Usuário Normal</SelectItem>
-              <SelectItem value="rh">RH</SelectItem>
-              <SelectItem value="servicos_gerais">Serviços Gerais</SelectItem>
-            </SelectContent>
-          </Select>
+          <Label>Funções do Usuário</Label>
+          <div className="space-y-2 border rounded-md p-3 max-h-32 overflow-y-auto">
+            {funcoes.map((funcao: any) => (
+              <div key={funcao.id} className="flex items-center space-x-2">
+                <Checkbox
+                  id={`funcao-${funcao.id}`}
+                  checked={formData.funcao_ids.includes(funcao.id)}
+                  onCheckedChange={(checked) => {
+                    setFormData((prev) => ({
+                      ...prev,
+                      funcao_ids: checked
+                        ? [...prev.funcao_ids, funcao.id]
+                        : prev.funcao_ids.filter((id) => id !== funcao.id),
+                    }));
+                  }}
+                />
+                <Label htmlFor={`funcao-${funcao.id}`} className="text-sm">
+                  {funcao.nome}
+                </Label>
+              </div>
+            ))}
+          </div>
         </div>
 
         {!isEditing && (
@@ -224,9 +227,10 @@ const ConcederAcessoForm = ({
   onCancel: () => void;
 }) => {
   const { data: pessoas = [] } = usePessoas();
+  const { data: funcoes = [] } = useFuncoes();
   const [selectedPessoaId, setSelectedPessoaId] = useState<string>("");
   const [accessData, setAccessData] = useState<ConcederAcessoRequest>({
-    tipo: "",
+    funcao_ids: [],
     senha: "",
   });
 
@@ -235,7 +239,7 @@ const ConcederAcessoForm = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (selectedPessoaId && accessData.tipo && accessData.senha) {
+    if (selectedPessoaId && accessData.funcao_ids.length > 0 && accessData.senha) {
       onSubmit({ pessoaId: parseInt(selectedPessoaId, 10), accessData });
     }
   };
@@ -265,24 +269,28 @@ const ConcederAcessoForm = ({
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="tipo-acesso">Tipo de Acesso</Label>
-          <Select
-            value={accessData.tipo}
-            onValueChange={(value) =>
-              setAccessData((prev) => ({ ...prev, tipo: value }))
-            }
-          >
-            <SelectTrigger>
-              <SelectValue placeholder="Selecione o tipo de acesso" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="admin">Administrador</SelectItem>
-              <SelectItem value="tecnico">Técnico</SelectItem>
-              <SelectItem value="usuario">Usuário Normal</SelectItem>
-              <SelectItem value="rh">RH</SelectItem>
-              <SelectItem value="servicos_gerais">Serviços Gerais</SelectItem>
-            </SelectContent>
-          </Select>
+          <Label>Funções do Usuário</Label>
+          <div className="space-y-2 border rounded-md p-3 max-h-32 overflow-y-auto">
+            {funcoes.map((funcao: any) => (
+              <div key={funcao.id} className="flex items-center space-x-2">
+                <Checkbox
+                  id={`access-funcao-${funcao.id}`}
+                  checked={accessData.funcao_ids.includes(funcao.id)}
+                  onCheckedChange={(checked) => {
+                    setAccessData((prev) => ({
+                      ...prev,
+                      funcao_ids: checked
+                        ? [...prev.funcao_ids, funcao.id]
+                        : prev.funcao_ids.filter((id) => id !== funcao.id),
+                    }));
+                  }}
+                />
+                <Label htmlFor={`access-funcao-${funcao.id}`} className="text-sm">
+                  {funcao.nome}
+                </Label>
+              </div>
+            ))}
+          </div>
         </div>
 
         <div className="space-y-2">
@@ -306,7 +314,7 @@ const ConcederAcessoForm = ({
         </Button>
         <Button
           type="submit"
-          disabled={!selectedPessoaId || !accessData.tipo || !accessData.senha}
+          disabled={!selectedPessoaId || accessData.funcao_ids.length === 0 || !accessData.senha}
         >
           Conceder Acesso
         </Button>
@@ -401,29 +409,21 @@ const Users = () => {
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [isViewModalOpen, setIsViewModalOpen] = useState(false);
-  const [isDepartmentModalOpen, setIsDepartmentModalOpen] = useState(false);
   const [isPasswordModalOpen, setIsPasswordModalOpen] = useState(false);
   const [selectedUser, setSelectedUser] = useState<Usuario | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
-  const [editingDept, setEditingDept] = useState<any>(null);
-  const [deptFormData, setDeptFormData] = useState({
-    nome: "",
-    descricao: "",
-  });
   const [activeTab, setActiveTab] = useState("todos");
   const [statusFilter, setStatusFilter] = useState("todos");
-  const [tipoFilter, setTipoFilter] = useState("todos");
+  const [funcaoFilter, setFuncaoFilter] = useState("todos");
 
   const { data: usuarios = [], isLoading } = useUsuarios();
+  const { data: funcoes = [] } = useFuncoes();
   const { data: departamentos = [] } = useDepartamentos();
   const concederAcesso = useConcederAcesso();
   const updateUsuario = useUpdateUsuario();
   const deleteUsuario = useDeleteUsuario();
   const toggleUsuarioStatus = useToggleUsuarioStatus();
   const changeUsuarioPassword = useChangeUsuarioPassword();
-  const createDepartamento = useCreateDepartamento();
-  const updateDepartamento = useUpdateDepartamento();
-  const deleteDepartamento = useDeleteDepartamento();
   const { toast } = useToast();
 
   // Filtrar usuários baseado no termo de busca e filtros
@@ -437,9 +437,10 @@ const Users = () => {
       (statusFilter === "ativo" && usuario.ativo) ||
       (statusFilter === "inativo" && !usuario.ativo);
 
-    const matchesTipo = tipoFilter === "todos" || usuario.tipo === tipoFilter;
+    const matchesFuncao = funcaoFilter === "todos" || 
+      (usuario.funcoes && usuario.funcoes.some((f: any) => f.nome === funcaoFilter));
 
-    return matchesSearch && matchesStatus && matchesTipo;
+    return matchesSearch && matchesStatus && matchesFuncao;
   });
 
   // Separar usuários por status
@@ -534,33 +535,61 @@ const Users = () => {
     }
   };
 
-  const openEditDepartment = (dept: any) => {
-    setEditingDept(dept);
-    setDeptFormData({
-      nome: dept.nome,
-      descricao: dept.descricao || "",
-    });
-    setIsDepartmentModalOpen(true);
-  };
 
-  const handleDeleteDepartment = async (id: number) => {
-    try {
-      await deleteDepartamento.mutateAsync(id);
-    } catch (error) {
-      console.error("Erro ao deletar departamento:", error);
+
+  const getRoleBadgeVariant = (funcoes: any[]) => {
+    if (!funcoes || funcoes.length === 0) {
+      return "default";
     }
+    
+    // Prioridade: Administrador > Técnico > RH > Almoxarifado > Usuário
+    if (funcoes.some(f => f.nome === "Administrador")) {
+      return "destructive";
+    }
+    if (funcoes.some(f => f.nome === "Técnico")) {
+      return "default";
+    }
+    if (funcoes.some(f => f.nome === "RH")) {
+      return "secondary";
+    }
+    if (funcoes.some(f => f.nome === "Almoxarifado")) {
+      return "outline";
+    }
+    return "default";
   };
 
+  const getRoleLabel = (funcoes: any[]) => {
+    if (!funcoes || funcoes.length === 0) {
+      return "Usuário";
+    }
+    
+    // Prioridade: Administrador > Técnico > RH > Almoxarifado > Usuário
+    if (funcoes.some(f => f.nome === "Administrador")) {
+      return "Administrador";
+    }
+    if (funcoes.some(f => f.nome === "Técnico")) {
+      return "Técnico";
+    }
+    if (funcoes.some(f => f.nome === "RH")) {
+      return "RH";
+    }
+    if (funcoes.some(f => f.nome === "Almoxarifado")) {
+      return "Almoxarifado";
+    }
+    return "Usuário";
+  };
+
+  // Funções para exibir tipos de pessoa
   const getTipoBadgeVariant = (tipo: string) => {
     switch (tipo) {
-      case "admin":
-        return "destructive";
-      case "tecnico":
+      case "COLABORADOR":
         return "default";
-      case "rh":
+      case "VISITANTE":
         return "secondary";
-      case "servicos_gerais":
+      case "PRESTADOR_SERVICO":
         return "outline";
+      case "TERCEIRO":
+        return "destructive";
       default:
         return "default";
     }
@@ -568,17 +597,60 @@ const Users = () => {
 
   const getTipoLabel = (tipo: string) => {
     switch (tipo) {
-      case "admin":
-        return "Administrador";
-      case "tecnico":
-        return "Técnico";
-      case "rh":
-        return "RH";
-      case "servicos_gerais":
-        return "Serviços Gerais";
+      case "COLABORADOR":
+        return "Colaborador";
+      case "VISITANTE":
+        return "Visitante";
+      case "PRESTADOR_SERVICO":
+        return "Prestador de Serviço";
+      case "TERCEIRO":
+        return "Terceiro";
       default:
-        return "Usuário";
+        return tipo;
     }
+  };
+
+  // Funções para exibir funções do usuário
+  const getFuncaoBadgeVariant = (funcoes: any[]) => {
+    if (!funcoes || funcoes.length === 0) {
+      return "default";
+    }
+    
+    // Prioridade: Administrador > Técnico > RH > Almoxarifado > Usuário
+    if (funcoes.some(f => f.nome === "Administrador")) {
+      return "destructive";
+    }
+    if (funcoes.some(f => f.nome === "Técnico")) {
+      return "default";
+    }
+    if (funcoes.some(f => f.nome === "RH")) {
+      return "secondary";
+    }
+    if (funcoes.some(f => f.nome === "Almoxarifado")) {
+      return "outline";
+    }
+    return "default";
+  };
+
+  const getFuncaoLabel = (funcoes: any[]) => {
+    if (!funcoes || funcoes.length === 0) {
+      return "Usuário";
+    }
+    
+    // Prioridade: Administrador > Técnico > RH > Almoxarifado > Usuário
+    if (funcoes.some(f => f.nome === "Administrador")) {
+      return "Administrador";
+    }
+    if (funcoes.some(f => f.nome === "Técnico")) {
+      return "Técnico";
+    }
+    if (funcoes.some(f => f.nome === "RH")) {
+      return "RH";
+    }
+    if (funcoes.some(f => f.nome === "Almoxarifado")) {
+      return "Almoxarifado";
+    }
+    return "Usuário";
   };
 
   if (isLoading) {
@@ -596,14 +668,6 @@ const Users = () => {
           </p>
         </div>
         <div className="flex gap-2">
-          <Button
-            variant="outline"
-            className="gap-2"
-            onClick={() => setIsDepartmentModalOpen(true)}
-          >
-            <Building2 className="h-4 w-4" />
-            Departamentos
-          </Button>
           <Button className="gap-2" onClick={() => setIsCreateModalOpen(true)}>
             <UserPlus className="h-4 w-4" />
             Conceder Acesso
@@ -660,16 +724,17 @@ const Users = () => {
             <SelectItem value="inativo">Apenas Inativos</SelectItem>
           </SelectContent>
         </Select>
-        <Select value={tipoFilter} onValueChange={setTipoFilter}>
+        <Select value={funcaoFilter} onValueChange={setFuncaoFilter}>
           <SelectTrigger className="w-[180px]">
-            <SelectValue placeholder="Tipo" />
+            <SelectValue placeholder="Função" />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="todos">Todos os Tipos</SelectItem>
-            <SelectItem value="admin">Administrador</SelectItem>
-            <SelectItem value="tecnico">Técnico</SelectItem>
-            <SelectItem value="rh">RH</SelectItem>
-            <SelectItem value="servicos_gerais">Serviços Gerais</SelectItem>
+            <SelectItem value="todos">Todas as Funções</SelectItem>
+            {funcoes.map((funcao: any) => (
+              <SelectItem key={funcao.id} value={funcao.nome}>
+                {funcao.nome}
+              </SelectItem>
+            ))}
           </SelectContent>
         </Select>
       </div>
@@ -695,8 +760,8 @@ const Users = () => {
             onEditUser={openEditModal}
             onChangePassword={openPasswordModal}
             onToggleStatus={handleToggleStatus}
-            getTipoBadgeVariant={getTipoBadgeVariant}
-            getTipoLabel={getTipoLabel}
+            getFuncaoBadgeVariant={getFuncaoBadgeVariant}
+            getFuncaoLabel={getFuncaoLabel}
             formatDate={formatDate}
           />
         </TabsContent>
@@ -708,8 +773,8 @@ const Users = () => {
             onEditUser={openEditModal}
             onChangePassword={openPasswordModal}
             onToggleStatus={handleToggleStatus}
-            getTipoBadgeVariant={getTipoBadgeVariant}
-            getTipoLabel={getTipoLabel}
+            getFuncaoBadgeVariant={getFuncaoBadgeVariant}
+            getFuncaoLabel={getFuncaoLabel}
             formatDate={formatDate}
           />
         </TabsContent>
@@ -721,8 +786,8 @@ const Users = () => {
             onEditUser={openEditModal}
             onChangePassword={openPasswordModal}
             onToggleStatus={handleToggleStatus}
-            getTipoBadgeVariant={getTipoBadgeVariant}
-            getTipoLabel={getTipoLabel}
+            getFuncaoBadgeVariant={getFuncaoBadgeVariant}
+            getFuncaoLabel={getFuncaoLabel}
             formatDate={formatDate}
           />
         </TabsContent>
@@ -780,8 +845,8 @@ const Users = () => {
                 </div>
                 <div>
                   <Label>Tipo</Label>
-                  <Badge variant={getTipoBadgeVariant(selectedUser.tipo)}>
-                    {getTipoLabel(selectedUser.tipo)}
+                  <Badge variant={getTipoBadgeVariant(selectedUser.pessoa?.tipo || "COLABORADOR")}>
+                    {getTipoLabel(selectedUser.pessoa?.tipo || "COLABORADOR")}
                   </Badge>
                 </div>
                 <div>
@@ -808,365 +873,12 @@ const Users = () => {
         </DialogContent>
       </Dialog>
 
-      {/* Modal de Departamentos */}
-      <Dialog
-        open={isDepartmentModalOpen}
-        onOpenChange={setIsDepartmentModalOpen}
-      >
-        <DialogContent className="sm:max-w-[600px]">
-          <DialogHeader>
-            <DialogTitle>Gerenciar Departamentos</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4">
-            <div className="flex justify-end">
-              <Button
-                className="gap-2"
-                onClick={() => {
-                  setEditingDept(null);
-                  setDeptFormData({ nome: "", descricao: "" });
-                }}
-              >
-                <Plus className="h-4 w-4" />
-                Novo Departamento
-              </Button>
-            </div>
 
-            <div className="space-y-2">
-              {departamentos.map((dept: any) => (
-                <div
-                  key={dept.id}
-                  className="flex items-center justify-between p-3 border rounded-lg"
-                >
-                  <div>
-                    <h4 className="font-medium">{dept.nome}</h4>
-                    {dept.descricao && (
-                      <p className="text-sm text-muted-foreground">
-                        {dept.descricao}
-                      </p>
-                    )}
-                  </div>
-                  <div className="flex gap-2">
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => openEditDepartment(dept)}
-                    >
-                      <Edit className="h-4 w-4" />
-                    </Button>
-                    <AlertDialog>
-                      <AlertDialogTrigger asChild>
-                        <Button variant="ghost" size="sm">
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
-                      </AlertDialogTrigger>
-                      <AlertDialogContent>
-                        <AlertDialogHeader>
-                          <AlertDialogTitle>
-                            Confirmar exclusão
-                          </AlertDialogTitle>
-                          <AlertDialogDescription>
-                            Tem certeza que deseja excluir o departamento "
-                            {dept.nome}"? Esta ação não pode ser desfeita.
-                          </AlertDialogDescription>
-                        </AlertDialogHeader>
-                        <AlertDialogFooter>
-                          <AlertDialogCancel>Cancelar</AlertDialogCancel>
-                          <AlertDialogAction
-                            onClick={() => handleDeleteDepartment(dept.id)}
-                          >
-                            Excluir
-                          </AlertDialogAction>
-                        </AlertDialogFooter>
-                      </AlertDialogContent>
-                    </AlertDialog>
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            {(editingDept || deptFormData.nome) && (
-              <div className="border-t pt-4">
-                <h4 className="font-medium mb-3">
-                  {editingDept ? "Editar Departamento" : "Novo Departamento"}
-                </h4>
-                <div className="space-y-3">
-                  <div>
-                    <Label htmlFor="dept-nome">Nome</Label>
-                    <Input
-                      id="dept-nome"
-                      value={deptFormData.nome}
-                      onChange={(e) =>
-                        setDeptFormData((prev) => ({
-                          ...prev,
-                          nome: e.target.value,
-                        }))
-                      }
-                      placeholder="Nome do departamento"
-                    />
-                  </div>
-                  <div>
-                    <Label htmlFor="dept-descricao">Descrição</Label>
-                    <Input
-                      id="dept-descricao"
-                      value={deptFormData.descricao}
-                      onChange={(e) =>
-                        setDeptFormData((prev) => ({
-                          ...prev,
-                          descricao: e.target.value,
-                        }))
-                      }
-                      placeholder="Descrição do departamento"
-                    />
-                  </div>
-                  <div className="flex gap-2">
-                    <Button onClick={handleCreateDepartment}>
-                      {editingDept ? "Atualizar" : "Criar"}
-                    </Button>
-                    <Button
-                      variant="outline"
-                      onClick={() => {
-                        setEditingDept(null);
-                        setDeptFormData({ nome: "", descricao: "" });
-                      }}
-                    >
-                      Cancelar
-                    </Button>
-                  </div>
-                </div>
-              </div>
-            )}
-          </div>
-        </DialogContent>
-      </Dialog>
     </div>
   );
 };
 
-// Componente de Gestão de Departamentos
-function DepartmentManagement({ onClose }: { onClose: () => void }) {
-  const { data: departments = [], isLoading: deptLoading } = useDepartamentos();
-  const createDepartamento = useCreateDepartamento();
-  const updateDepartamento = useUpdateDepartamento();
-  const deleteDepartamento = useDeleteDepartamento();
-  const [isCreateMode, setIsCreateMode] = useState(false);
-  const [editingDept, setEditingDept] = useState<any>(null);
-  const [formData, setFormData] = useState({ nome: "", descricao: "" });
-  const { toast } = useToast();
 
-  const handleSubmit = () => {
-    if (!formData.nome.trim()) {
-      toast({
-        title: "Erro",
-        description: "Nome do departamento é obrigatório",
-        variant: "destructive",
-      });
-      return;
-    }
-
-    if (editingDept) {
-      // Atualizar departamento
-      updateDepartamento.mutate(
-        {
-          id: editingDept.id,
-          data: formData,
-        },
-        {
-          onSuccess: () => {
-            toast({
-              title: "Sucesso",
-              description: "Departamento atualizado com sucesso",
-            });
-            setFormData({ nome: "", descricao: "" });
-            setIsCreateMode(false);
-            setEditingDept(null);
-          },
-          onError: (error: any) => {
-            toast({
-              title: "Erro",
-              description: error.message || "Erro ao atualizar departamento",
-              variant: "destructive",
-            });
-          },
-        }
-      );
-    } else {
-      // Criar novo departamento
-      createDepartamento.mutate(formData, {
-        onSuccess: () => {
-          toast({
-            title: "Sucesso",
-            description: "Departamento criado com sucesso",
-          });
-          setFormData({ nome: "", descricao: "" });
-          setIsCreateMode(false);
-        },
-        onError: (error: any) => {
-          toast({
-            title: "Erro",
-            description: error.message || "Erro ao criar departamento",
-            variant: "destructive",
-          });
-        },
-      });
-    }
-  };
-
-  const handleEdit = (dept: any) => {
-    setEditingDept(dept);
-    setFormData({ nome: dept.nome, descricao: dept.descricao });
-    setIsCreateMode(true);
-  };
-
-  const handleDelete = (id: number) => {
-    deleteDepartamento.mutate(id, {
-      onSuccess: () => {
-        toast({
-          title: "Sucesso",
-          description: "Departamento excluído com sucesso",
-        });
-      },
-      onError: (error: any) => {
-        toast({
-          title: "Erro",
-          description: error.message || "Erro ao excluir departamento",
-          variant: "destructive",
-        });
-      },
-    });
-  };
-
-  return (
-    <div className="space-y-4">
-      <div className="flex justify-between items-center">
-        <h3 className="text-lg font-semibold">Departamentos</h3>
-        <Button
-          onClick={() => {
-            setIsCreateMode(true);
-            setEditingDept(null);
-            setFormData({ nome: "", descricao: "" });
-          }}
-          className="gap-2"
-        >
-          <Plus className="h-4 w-4" />
-          Novo Departamento
-        </Button>
-      </div>
-
-      {isCreateMode && (
-        <div className="border rounded-lg p-4 space-y-4">
-          <h4 className="font-medium">
-            {editingDept ? "Editar Departamento" : "Novo Departamento"}
-          </h4>
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <Label htmlFor="dept-nome">Nome</Label>
-              <Input
-                id="dept-nome"
-                value={formData.nome}
-                onChange={(e) =>
-                  setFormData((prev) => ({ ...prev, nome: e.target.value }))
-                }
-                placeholder="Nome do departamento"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="dept-descricao">Descrição</Label>
-              <Input
-                id="dept-descricao"
-                value={formData.descricao}
-                onChange={(e) =>
-                  setFormData((prev) => ({
-                    ...prev,
-                    descricao: e.target.value,
-                  }))
-                }
-                placeholder="Descrição do departamento"
-              />
-            </div>
-          </div>
-          <div className="flex gap-2">
-            <Button onClick={handleSubmit}>
-              {editingDept ? "Atualizar" : "Criar"}
-            </Button>
-            <Button
-              variant="outline"
-              onClick={() => {
-                setIsCreateMode(false);
-                setEditingDept(null);
-                setFormData({ nome: "", descricao: "" });
-              }}
-            >
-              Cancelar
-            </Button>
-          </div>
-        </div>
-      )}
-
-      <div className="border rounded-lg">
-        {deptLoading ? (
-          <div className="flex items-center justify-center h-32">
-            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
-          </div>
-        ) : (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Nome</TableHead>
-                <TableHead>Descrição</TableHead>
-                <TableHead className="w-[100px]">Ações</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {departments.length === 0 ? (
-                <TableRow>
-                  <TableCell
-                    colSpan={3}
-                    className="text-center text-muted-foreground py-8"
-                  >
-                    Nenhum departamento encontrado
-                  </TableCell>
-                </TableRow>
-              ) : (
-                departments.map((dept) => (
-                  <TableRow key={dept.id}>
-                    <TableCell className="font-medium">{dept.nome}</TableCell>
-                    <TableCell>{dept.descricao || "Sem descrição"}</TableCell>
-                    <TableCell>
-                      <div className="flex gap-1">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => handleEdit(dept)}
-                          disabled={
-                            updateDepartamento.isPending ||
-                            deleteDepartamento.isPending
-                          }
-                        >
-                          <Edit className="h-4 w-4" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => handleDelete(dept.id)}
-                          disabled={
-                            updateDepartamento.isPending ||
-                            deleteDepartamento.isPending
-                          }
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ))
-              )}
-            </TableBody>
-          </Table>
-        )}
-      </div>
-    </div>
-  );
-}
 
 // Componente para tabela de usuários padrão
 function UsersTable({
@@ -1175,8 +887,8 @@ function UsersTable({
   onEditUser,
   onChangePassword,
   onToggleStatus,
-  getTipoBadgeVariant,
-  getTipoLabel,
+  getFuncaoBadgeVariant,
+  getFuncaoLabel,
   formatDate,
 }: {
   usuarios: Usuario[];
@@ -1184,8 +896,8 @@ function UsersTable({
   onEditUser: (user: Usuario) => void;
   onChangePassword: (user: Usuario) => void;
   onToggleStatus: (user: Usuario) => void;
-  getTipoBadgeVariant: (tipo: string) => any;
-  getTipoLabel: (tipo: string) => string;
+  getFuncaoBadgeVariant: (funcoes: any[]) => string;
+  getFuncaoLabel: (funcoes: any[]) => string;
   formatDate: (date: string) => string;
 }) {
   return (
@@ -1199,7 +911,7 @@ function UsersTable({
             <TableRow>
               <TableHead>Usuário</TableHead>
               <TableHead>Email</TableHead>
-              <TableHead>Tipo</TableHead>
+              <TableHead>Função</TableHead>
               <TableHead>Departamento</TableHead>
               <TableHead>Status</TableHead>
               <TableHead>Criado em</TableHead>
@@ -1235,8 +947,8 @@ function UsersTable({
                   </TableCell>
                   <TableCell>{usuario.email}</TableCell>
                   <TableCell>
-                    <Badge variant={getTipoBadgeVariant(usuario.tipo)}>
-                      {getTipoLabel(usuario.tipo)}
+                    <Badge variant={getFuncaoBadgeVariant(usuario.funcoes || [])}>
+                      {getFuncaoLabel(usuario.funcoes || [])}
                     </Badge>
                   </TableCell>
                   <TableCell>
@@ -1327,8 +1039,8 @@ function InactiveUsersTable({
   onEditUser,
   onChangePassword,
   onToggleStatus,
-  getTipoBadgeVariant,
-  getTipoLabel,
+  getFuncaoBadgeVariant,
+  getFuncaoLabel,
   formatDate,
 }: {
   usuarios: Usuario[];
@@ -1336,8 +1048,8 @@ function InactiveUsersTable({
   onEditUser: (user: Usuario) => void;
   onChangePassword: (user: Usuario) => void;
   onToggleStatus: (user: Usuario) => void;
-  getTipoBadgeVariant: (tipo: string) => any;
-  getTipoLabel: (tipo: string) => string;
+  getFuncaoBadgeVariant: (funcoes: any[]) => string;
+  getFuncaoLabel: (funcoes: any[]) => string;
   formatDate: (date: string) => string;
 }) {
   return (
@@ -1369,7 +1081,7 @@ function InactiveUsersTable({
               <TableRow>
                 <TableHead>Usuário</TableHead>
                 <TableHead>Email</TableHead>
-                <TableHead>Tipo</TableHead>
+                <TableHead>Função</TableHead>
                 <TableHead>Departamento</TableHead>
                 <TableHead>Desativado em</TableHead>
                 <TableHead>Tempo Inativo</TableHead>
@@ -1412,10 +1124,10 @@ function InactiveUsersTable({
                     </TableCell>
                     <TableCell>
                       <Badge
-                        variant={getTipoBadgeVariant(usuario.tipo)}
+                        variant={getFuncaoBadgeVariant(usuario.funcoes || [])}
                         className="opacity-75"
                       >
-                        {getTipoLabel(usuario.tipo)}
+                        {getFuncaoLabel(usuario.funcoes || [])}
                       </Badge>
                     </TableCell>
                     <TableCell className="text-gray-600">

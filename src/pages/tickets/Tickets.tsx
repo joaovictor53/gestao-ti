@@ -62,19 +62,23 @@ const Tickets = () => {
   const { toast } = useToast()
   const { user, hasPermission } = useAuth()
 
-  // Filtrar chamados baseado no departamento do usuário
+  // Filtrar chamados baseado nas permissões do usuário
   const filteredChamados = useMemo(() => {
     if (!user) return []
     
-    // Admins e técnicos veem todos os chamados
-    if (hasPermission('admin') || hasPermission('tecnico')) {
+    // Usuários com permissão para ver todos os chamados
+    if (hasPermission('chamados.visualizar_todos')) {
       return chamados
     }
     
-    // Usuários normais veem apenas chamados do seu departamento
-    return chamados.filter(chamado => 
-      chamado.departamento?.id === user.departamento_id
-    )
+    // Usuários que só podem ver seus próprios chamados ou do departamento
+    if (hasPermission('chamados.visualizar_proprios')) {
+      return chamados.filter(chamado => 
+        chamado.departamento?.id === user.departamento_id
+      )
+    }
+    
+    return []
   }, [chamados, user, hasPermission])
   const getStatusColor = (status: string) => {
     switch (status) {
@@ -256,26 +260,26 @@ const Tickets = () => {
                         >
                           <Eye className="h-4 w-4" />
                         </Button>
-                        {(hasPermission('admin') || hasPermission('tecnico')) && (
-                          <>
-                            <Button 
-                              variant="outline" 
-                              size="sm"
-                              onClick={() => handleEditTicket(chamado)}
-                              disabled={updateMutation.isPending}
-                            >
-                              <Edit className="h-4 w-4" />
-                            </Button>
-                            <Button 
-                              variant="outline" 
-                              size="sm" 
-                              className="text-destructive hover:text-destructive"
-                              onClick={() => handleDeleteTicket(chamado)}
-                              disabled={deleteMutation.isPending}
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </Button>
-                          </>
+                        {hasPermission('chamados.editar') && (
+                          <Button 
+                            variant="outline" 
+                            size="sm"
+                            onClick={() => handleEditTicket(chamado)}
+                            disabled={updateMutation.isPending}
+                          >
+                            <Edit className="h-4 w-4" />
+                          </Button>
+                        )}
+                        {hasPermission('chamados.excluir') && (
+                          <Button 
+                            variant="outline" 
+                            size="sm" 
+                            className="text-destructive hover:text-destructive"
+                            onClick={() => handleDeleteTicket(chamado)}
+                            disabled={deleteMutation.isPending}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
                         )}
                       </div>
                     </div>
@@ -355,27 +359,27 @@ const Tickets = () => {
                 <Button variant="outline" onClick={() => setIsViewModalOpen(false)}>
                   Fechar
                 </Button>
-                {(hasPermission('admin') || hasPermission('tecnico')) && (
-                  <>
-                    <Button variant="outline" onClick={() => {
+                {hasPermission('chamados.editar') && (
+                  <Button variant="outline" onClick={() => {
+                    setIsViewModalOpen(false)
+                    handleEditTicket(selectedTicket)
+                  }}>
+                    <Edit className="h-4 w-4 mr-2" />
+                    Editar
+                  </Button>
+                )}
+                {hasPermission('chamados.excluir') && (
+                  <Button 
+                    variant="outline" 
+                    className="text-destructive hover:text-destructive"
+                    onClick={() => {
                       setIsViewModalOpen(false)
-                      handleEditTicket(selectedTicket)
-                    }}>
-                      <Edit className="h-4 w-4 mr-2" />
-                      Editar
-                    </Button>
-                    <Button 
-                      variant="outline" 
-                      className="text-destructive hover:text-destructive"
-                      onClick={() => {
-                        setIsViewModalOpen(false)
-                        handleDeleteTicket(selectedTicket)
-                      }}
-                    >
-                      <Trash2 className="h-4 w-4 mr-2" />
-                      Excluir
-                    </Button>
-                  </>
+                      handleDeleteTicket(selectedTicket)
+                    }}
+                  >
+                    <Trash2 className="h-4 w-4 mr-2" />
+                    Excluir
+                  </Button>
                 )}
               </div>
             </div>
@@ -426,7 +430,7 @@ const TicketForm = ({ initialData, onSubmit, onCancel, isEditing = false }: any)
   }
 
   // Verificar se o usuário pode editar status
-  const canEditStatus = hasPermission('admin') || hasPermission('tecnico')
+  const canEditStatus = hasPermission('chamados.editar')
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">

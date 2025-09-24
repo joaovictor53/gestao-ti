@@ -12,6 +12,10 @@ from datetime import datetime, timedelta
 
 from .database import Base, engine, get_db
 from . import models, schemas
+from .routers import email
+from .email_service import EmailService
+from .auth import get_current_user, has_permission
+import asyncio
 
 # Configuração para hash de senhas
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
@@ -46,6 +50,9 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# Incluir routers
+app.include_router(email.router, prefix="/api")
+
 # Funções auxiliares para autenticação
 def verify_password(plain_password, hashed_password):
     return pwd_context.verify(plain_password, hashed_password)
@@ -63,24 +70,7 @@ def create_access_token(data: dict, expires_delta: Optional[timedelta] = None):
     encoded_jwt = jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
     return encoded_jwt
 
-def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(security), db: Session = Depends(get_db)):
-    credentials_exception = HTTPException(
-        status_code=status.HTTP_401_UNAUTHORIZED,
-        detail="Could not validate credentials",
-        headers={"WWW-Authenticate": "Bearer"},
-    )
-    try:
-        payload = jwt.decode(credentials.credentials, SECRET_KEY, algorithms=[ALGORITHM])
-        email: str = payload.get("sub")
-        if email is None:
-            raise credentials_exception
-        token_data = schemas.TokenData(email=email)
-    except jwt.PyJWTError:
-        raise credentials_exception
-    user = db.query(models.Usuario).filter(models.Usuario.email == token_data.email).first()
-    if user is None:
-        raise credentials_exception
-    return user
+
 
 def authenticate_user(db: Session, email: str, password: str):
     user = db.query(models.Usuario).filter(models.Usuario.email == email).first()
@@ -91,6 +81,62 @@ def authenticate_user(db: Session, email: str, password: str):
     if not verify_password(password, user.senha):
         return False
     return user
+
+# Função auxiliar para envio de emails de notificação
+async def send_notification_email(
+    db: Session,
+    notification_title: str,
+    notification_message: str,
+    notification_type: str = "info",
+    target_roles: List[str] = None
+):
+    """
+    Envia email de notificação para usuários com roles específicos
+    """
+    try:
+        email_service = EmailService()
+        
+        # Verificar se o email está configurado
+        if not email_service.is_configured():
+            print("Email não configurado - notificação não enviada por email")
+            return
+        
+        # Buscar usuários com os roles especificados
+        if target_roles:
+            usuarios = db.query(models.Usuario).filter(
+                models.Usuario.tipo.in_(target_roles),
+                models.Usuario.email.isnot(None)
+            ).all()
+        else:
+            # Se não especificado, enviar para admins e técnicos
+            usuarios = db.query(models.Usuario).filter(
+                models.Usuario.tipo.in_(["admin", "tecnico"]),
+                models.Usuario.email.isnot(None)
+            ).all()
+        
+        if not usuarios:
+            print("Nenhum usuário encontrado para envio de email")
+            return
+        
+        # Coletar emails dos usuários
+        emails = [user.email for user in usuarios if user.email]
+        
+        if emails:
+            # Enviar email de notificação
+            result = await email_service.send_notification_email(
+                to_emails=emails,
+                notification_title=notification_title,
+                notification_message=notification_message,
+                notification_type=notification_type
+            )
+            
+            if result["success"]:
+                print(f"Email de notificação enviado para {len(emails)} usuários")
+            else:
+                print(f"Erro ao enviar email de notificação: {result['message']}")
+                
+    except Exception as e:
+        print(f"Erro ao enviar email de notificação: {e}")
 
 @app.get("/health")
 def health():
@@ -140,13 +186,23 @@ def test_equipamentos_no_auth(db: Session = Depends(get_db)):
 
 @app.get("/api/chamados", response_model=List[schemas.ChamadoOut])
 def list_chamados(current_user: models.Usuario = Depends(get_current_user), db: Session = Depends(get_db)):
-    # Admins e técnicos podem ver todos os chamados
-    if current_user.tipo in ["admin", "tecnico"]:
-        return db.query(models.Chamado).order_by(models.Chamado.criadoEm.desc()).all()
+    # Verificar se tem permissão para ver todos os chamados
+    user_permissions = current_user.permissoes
+    
+    if "chamados.visualizar_todos" in user_permissions:
+        return db.query(models.Chamado).options(
+            joinedload(models.Chamado.criado_por),
+            joinedload(models.Chamado.atribuido_para),
+            joinedload(models.Chamado.departamento)
+        ).order_by(models.Chamado.criadoEm.desc()).all()
     
     # Usuários normais só veem chamados do seu departamento
     if current_user.departamento_id:
-        return db.query(models.Chamado).join(models.Usuario, models.Chamado.criadoPorId == models.Usuario.id).filter(
+        return db.query(models.Chamado).options(
+            joinedload(models.Chamado.criado_por),
+            joinedload(models.Chamado.atribuido_para),
+            joinedload(models.Chamado.departamento)
+        ).join(models.Usuario, models.Chamado.criadoPorId == models.Usuario.id).filter(
             models.Usuario.departamento_id == current_user.departamento_id
         ).order_by(models.Chamado.criadoEm.desc()).all()
     
@@ -186,10 +242,20 @@ def create_chamado(payload: schemas.ChamadoCreate, current_user: models.Usuario 
             titulo=f"Novo chamado: {obj.titulo}",
             mensagem=f"Um novo chamado foi aberto por {criador_nome}. Prioridade: {obj.prioridade}",
             tipo="novo_chamado",
-            roles=["admin", "tecnico"]  # Notificar administradores e técnicos
+            roles=[]  # Acesso controlado por permissões RBAC
         )
         db.add(notificacao)
         db.commit()
+        
+        # Enviar email de notificação
+        asyncio.create_task(send_notification_email(
+            db=db,
+            notification_title=f"Novo chamado: {obj.titulo}",
+            notification_message=f"Um novo chamado foi aberto por {criador_nome}.\n\nDescrição: {obj.descricao}\nPrioridade: {obj.prioridade}\nChamado #{obj.id}",
+            notification_type="info",
+            target_roles=["admin", "tecnico"]
+        ))
+        
     except Exception as e:
         # Log do erro mas não falha a criação do chamado
         print(f"Erro ao criar notificação para chamado {obj.id}: {e}")
@@ -203,18 +269,25 @@ def update_chamado(chamado_id: int, payload: schemas.ChamadoUpdate, current_user
         raise HTTPException(status_code=404, detail="Chamado não encontrado")
     
     # Verificar permissões de edição
-    if current_user.tipo == "usuario":
-        # Usuários normais só podem editar seus próprios chamados
+    user_permissions = [p.nome for p in current_user.permissoes]
+    
+    # Verificar se pode editar todos os chamados ou apenas os próprios
+    can_edit_all = "chamados.editar_todos" in user_permissions
+    can_manage_status = "chamados.gerenciar_status" in user_permissions
+    can_assign = "chamados.atribuir" in user_permissions
+    
+    if not can_edit_all:
+        # Usuários sem permissão total só podem editar seus próprios chamados
         if obj.criadoPorId != current_user.id:
             raise HTTPException(status_code=403, detail="Você só pode editar chamados criados por você")
-        
-        # Usuários normais não podem alterar status (exceto para ABERTO)
-        if payload.status and payload.status != "ABERTO":
-            raise HTTPException(status_code=403, detail="Apenas técnicos e administradores podem alterar o status do chamado")
-        
-        # Usuários normais não podem atribuir chamados
-        if payload.atribuidoParaId is not None:
-            raise HTTPException(status_code=403, detail="Apenas técnicos e administradores podem atribuir chamados")
+    
+    # Verificar permissão para alterar status
+    if payload.status and payload.status != obj.status and not can_manage_status:
+        raise HTTPException(status_code=403, detail="Você não tem permissão para alterar o status do chamado")
+    
+    # Verificar permissão para atribuir chamados
+    if payload.atribuidoParaId is not None and payload.atribuidoParaId != obj.atribuidoParaId and not can_assign:
+        raise HTTPException(status_code=403, detail="Você não tem permissão para atribuir chamados")
     
     # Guardar valores antigos para comparação
     old_status = obj.status
@@ -241,9 +314,19 @@ def update_chamado(chamado_id: int, payload: schemas.ChamadoUpdate, current_user
                     titulo=f"Chamado atribuído: {obj.titulo}",
                     mensagem=f"O chamado #{obj.id} foi atribuído para você.",
                     tipo="chamado_atribuido",
-                    roles=[tecnico.tipo]  # Notificar apenas o técnico específico
+                    roles=[]  # Acesso controlado por permissões RBAC
                 )
                 db.add(notificacao)
+                
+                # Enviar email para o técnico atribuído
+                if tecnico.email:
+                    asyncio.create_task(send_notification_email(
+                        db=db,
+                        notification_title=f"Chamado atribuído: {obj.titulo}",
+                        notification_message=f"O chamado #{obj.id} foi atribuído para você.\n\nDescrição: {obj.descricao}\nPrioridade: {obj.prioridade}",
+                        notification_type="info",
+                        target_roles=[tecnico.tipo]
+                    ))
         
         # Notificação quando status muda para RESOLVIDO
         if payload.status == "RESOLVIDO" and old_status != "RESOLVIDO":
@@ -258,6 +341,16 @@ def update_chamado(chamado_id: int, payload: schemas.ChamadoUpdate, current_user
                     roles=[criador.tipo]
                 )
                 db.add(notificacao)
+                
+                # Enviar email para o criador do chamado
+                if criador.email:
+                    asyncio.create_task(send_notification_email(
+                        db=db,
+                        notification_title=f"Chamado resolvido: {obj.titulo}",
+                        notification_message=f"Seu chamado #{obj.id} foi marcado como resolvido.\n\nDescrição: {obj.descricao}",
+                        notification_type="success",
+                        target_roles=[criador.tipo]
+                    ))
         
         # Notificação quando status muda para EM_ANDAMENTO
         if payload.status == "EM_ANDAMENTO" and old_status != "EM_ANDAMENTO":
@@ -271,6 +364,16 @@ def update_chamado(chamado_id: int, payload: schemas.ChamadoUpdate, current_user
                     roles=[criador.tipo]
                 )
                 db.add(notificacao)
+                
+                # Enviar email para o criador do chamado
+                if criador.email:
+                    asyncio.create_task(send_notification_email(
+                        db=db,
+                        notification_title=f"Chamado em andamento: {obj.titulo}",
+                        notification_message=f"Seu chamado #{obj.id} está sendo trabalhado.\n\nDescrição: {obj.descricao}",
+                        notification_type="info",
+                        target_roles=[criador.tipo]
+                    ))
         
         db.commit()
     except Exception as e:
@@ -301,15 +404,19 @@ def get_usuario(usuario_id: int, db: Session = Depends(get_db)):
     return obj
 
 @app.post("/api/usuarios", response_model=schemas.UsuarioOut, status_code=201)
-def create_usuario(payload: schemas.UsuarioCreate, current_user: models.Usuario = Depends(get_current_user), db: Session = Depends(get_db)):
-    # Verificar se o usuário tem permissão para criar usuários (apenas admin)
-    if current_user.tipo != "admin":
-        raise HTTPException(status_code=403, detail="Acesso negado. Apenas administradores podem criar usuários.")
-    
+def create_usuario(payload: schemas.UsuarioCreate, current_user: models.Usuario = Depends(has_permission("usuarios.criar")), db: Session = Depends(get_db)):
     # Verificar se email já existe
     existing = db.query(models.Usuario).filter(models.Usuario.email == payload.email).first()
     if existing:
         raise HTTPException(status_code=400, detail="Email já está em uso")
+    
+    # Verificar se todas as funções existem e estão ativas
+    funcoes = db.query(models.Funcao).filter(
+        models.Funcao.id.in_(payload.funcao_ids),
+        models.Funcao.ativo == True
+    ).all()
+    if len(funcoes) != len(payload.funcao_ids):
+        raise HTTPException(status_code=400, detail="Uma ou mais funções não foram encontradas ou estão inativas")
     
     # Hash da senha
     hashed_password = pwd_context.hash(payload.senha)
@@ -318,21 +425,23 @@ def create_usuario(payload: schemas.UsuarioCreate, current_user: models.Usuario 
         nome=payload.nome,
         email=payload.email,
         senha=hashed_password,
-        tipo=payload.tipo or "usuario",
         ativo=payload.ativo if payload.ativo is not None else True,
         departamento_id=payload.departamento_id,
     )
     db.add(obj)
     db.commit()
+    
+    # Adicionar funções ao usuário
+    for funcao_id in payload.funcao_ids:
+        usuario_funcao = models.UsuarioFuncao(usuario_id=obj.id, funcao_id=funcao_id)
+        db.add(usuario_funcao)
+    
+    db.commit()
     db.refresh(obj)
     return obj
 
 @app.put("/api/usuarios/{usuario_id}", response_model=schemas.UsuarioOut)
-def update_usuario(usuario_id: int, payload: schemas.UsuarioUpdate, current_user: models.Usuario = Depends(get_current_user), db: Session = Depends(get_db)):
-    # Verificar se o usuário tem permissão para atualizar usuários (apenas admin)
-    if current_user.tipo != "admin":
-        raise HTTPException(status_code=403, detail="Acesso negado. Apenas administradores podem atualizar usuários.")
-    
+def update_usuario(usuario_id: int, payload: schemas.UsuarioUpdate, current_user: models.Usuario = Depends(has_permission("usuarios.editar")), db: Session = Depends(get_db)):
     obj = db.query(models.Usuario).filter(models.Usuario.id == usuario_id).first()
     if not obj:
         raise HTTPException(status_code=404, detail="Usuário não encontrado")
@@ -351,10 +460,7 @@ def update_usuario(usuario_id: int, payload: schemas.UsuarioUpdate, current_user
     return obj
 
 @app.delete("/api/usuarios/{usuario_id}", status_code=204)
-def delete_usuario(usuario_id: int, current_user: models.Usuario = Depends(get_current_user), db: Session = Depends(get_db)):
-    # Verificar se o usuário tem permissão para excluir usuários (apenas admin)
-    if current_user.tipo != "admin":
-        raise HTTPException(status_code=403, detail="Acesso negado. Apenas administradores podem excluir usuários.")
+def delete_usuario(usuario_id: int, current_user: models.Usuario = Depends(has_permission("usuarios.excluir")), db: Session = Depends(get_db)):
     
     obj = db.query(models.Usuario).filter(models.Usuario.id == usuario_id).first()
     if not obj:
@@ -368,10 +474,7 @@ def delete_usuario(usuario_id: int, current_user: models.Usuario = Depends(get_c
     return None
 
 @app.patch("/api/usuarios/{usuario_id}/toggle-status", response_model=schemas.UsuarioOut)
-def toggle_usuario_status(usuario_id: int, current_user: models.Usuario = Depends(get_current_user), db: Session = Depends(get_db)):
-    # Verificar se o usuário atual é admin
-    if current_user.tipo != "admin":
-        raise HTTPException(status_code=403, detail="Acesso negado")
+def toggle_usuario_status(usuario_id: int, current_user: models.Usuario = Depends(has_permission("usuarios.editar")), db: Session = Depends(get_db)):
     
     obj = db.query(models.Usuario).filter(models.Usuario.id == usuario_id).first()
     if not obj:
@@ -389,10 +492,7 @@ def toggle_usuario_status(usuario_id: int, current_user: models.Usuario = Depend
     return obj
 
 @app.patch("/api/usuarios/{usuario_id}/change-password", response_model=schemas.UsuarioOut)
-def change_usuario_password(usuario_id: int, new_password: str, current_user: models.Usuario = Depends(get_current_user), db: Session = Depends(get_db)):
-    # Verificar se o usuário atual é admin
-    if current_user.tipo != "admin":
-        raise HTTPException(status_code=403, detail="Acesso negado")
+def change_usuario_password(usuario_id: int, new_password: str, current_user: models.Usuario = Depends(has_permission("usuarios.editar")), db: Session = Depends(get_db)):
     
     obj = db.query(models.Usuario).filter(models.Usuario.id == usuario_id).first()
     if not obj:
@@ -409,6 +509,162 @@ def change_usuario_password(usuario_id: int, new_password: str, current_user: mo
     db.commit()
     db.refresh(obj)
     return obj
+
+# Endpoints para Permissões
+@app.get("/api/permissoes", response_model=List[schemas.PermissaoOut])
+def list_permissoes(current_user: models.Usuario = Depends(has_permission("permissoes.visualizar")), db: Session = Depends(get_db)):
+    
+    return db.query(models.Permissao).order_by(models.Permissao.categoria, models.Permissao.nome).all()
+
+@app.get("/api/permissoes/{permissao_id}", response_model=schemas.PermissaoOut)
+def get_permissao(permissao_id: int, current_user: models.Usuario = Depends(has_permission("permissoes.visualizar")), db: Session = Depends(get_db)):
+    obj = db.query(models.Permissao).filter(models.Permissao.id == permissao_id).first()
+    if not obj:
+        raise HTTPException(status_code=404, detail="Permissão não encontrada")
+    return obj
+
+@app.post("/api/permissoes", response_model=schemas.PermissaoOut, status_code=201)
+def create_permissao(payload: schemas.PermissaoCreate, current_user: models.Usuario = Depends(has_permission("permissoes.criar")), db: Session = Depends(get_db)):
+    
+    # Verificar se permissão já existe
+    existing = db.query(models.Permissao).filter(models.Permissao.nome == payload.nome).first()
+    if existing:
+        raise HTTPException(status_code=400, detail="Permissão com este nome já existe")
+    
+    obj = models.Permissao(
+        nome=payload.nome,
+        descricao=payload.descricao,
+        categoria=payload.categoria
+    )
+    db.add(obj)
+    db.commit()
+    db.refresh(obj)
+    return obj
+
+# Endpoints para Funções (Roles)
+@app.get("/api/funcoes", response_model=List[schemas.FuncaoOut])
+def list_funcoes(current_user: models.Usuario = Depends(has_permission("funcoes.visualizar")), db: Session = Depends(get_db)):
+    return db.query(models.Funcao).filter(models.Funcao.ativo == True).order_by(models.Funcao.nome).all()
+
+@app.get("/api/funcoes/{funcao_id}", response_model=schemas.FuncaoOut)
+def get_funcao(funcao_id: int, current_user: models.Usuario = Depends(has_permission("funcoes.visualizar")), db: Session = Depends(get_db)):
+    obj = db.query(models.Funcao).filter(models.Funcao.id == funcao_id).first()
+    if not obj:
+        raise HTTPException(status_code=404, detail="Função não encontrada")
+    return obj
+
+@app.post("/api/funcoes", response_model=schemas.FuncaoOut, status_code=201)
+def create_funcao(payload: schemas.FuncaoCreate, current_user: models.Usuario = Depends(has_permission("funcoes.criar")), db: Session = Depends(get_db)):
+    
+    # Verificar se função já existe
+    existing = db.query(models.Funcao).filter(models.Funcao.nome == payload.nome).first()
+    if existing:
+        raise HTTPException(status_code=400, detail="Função com este nome já existe")
+    
+    # Verificar se todas as permissões existem
+    permissoes = db.query(models.Permissao).filter(models.Permissao.id.in_(payload.permissao_ids)).all()
+    if len(permissoes) != len(payload.permissao_ids):
+        raise HTTPException(status_code=400, detail="Uma ou mais permissões não foram encontradas")
+    
+    obj = models.Funcao(
+        nome=payload.nome,
+        descricao=payload.descricao,
+        ativo=payload.ativo if payload.ativo is not None else True
+    )
+    db.add(obj)
+    db.commit()
+    
+    # Adicionar permissões à função
+    for permissao_id in payload.permissao_ids:
+        funcao_permissao = models.FuncaoPermissao(funcao_id=obj.id, permissao_id=permissao_id)
+        db.add(funcao_permissao)
+    
+    db.commit()
+    db.refresh(obj)
+    return obj
+
+@app.put("/api/funcoes/{funcao_id}", response_model=schemas.FuncaoOut)
+def update_funcao(funcao_id: int, payload: schemas.FuncaoUpdate, current_user: models.Usuario = Depends(has_permission("funcoes.editar")), db: Session = Depends(get_db)):
+    
+    obj = db.query(models.Funcao).filter(models.Funcao.id == funcao_id).first()
+    if not obj:
+        raise HTTPException(status_code=404, detail="Função não encontrada")
+    
+    # Verificar se nome já existe (se está sendo alterado)
+    if payload.nome and payload.nome != obj.nome:
+        existing = db.query(models.Funcao).filter(models.Funcao.nome == payload.nome).first()
+        if existing:
+            raise HTTPException(status_code=400, detail="Função com este nome já existe")
+    
+    # Atualizar campos básicos
+    for field, value in payload.model_dump(exclude_unset=True, exclude={'permissao_ids'}).items():
+        setattr(obj, field, value)
+    
+    # Atualizar permissões se fornecidas
+    if payload.permissao_ids is not None:
+        # Verificar se todas as permissões existem
+        permissoes = db.query(models.Permissao).filter(models.Permissao.id.in_(payload.permissao_ids)).all()
+        if len(permissoes) != len(payload.permissao_ids):
+            raise HTTPException(status_code=400, detail="Uma ou mais permissões não foram encontradas")
+        
+        # Remover permissões antigas
+        db.query(models.FuncaoPermissao).filter(models.FuncaoPermissao.funcao_id == funcao_id).delete()
+        
+        # Adicionar novas permissões
+        for permissao_id in payload.permissao_ids:
+            funcao_permissao = models.FuncaoPermissao(funcao_id=funcao_id, permissao_id=permissao_id)
+            db.add(funcao_permissao)
+    
+    db.add(obj)
+    db.commit()
+    db.refresh(obj)
+    return obj
+
+@app.delete("/api/funcoes/{funcao_id}", status_code=204)
+def delete_funcao(funcao_id: int, current_user: models.Usuario = Depends(has_permission("funcoes.excluir")), db: Session = Depends(get_db)):
+    
+    obj = db.query(models.Funcao).filter(models.Funcao.id == funcao_id).first()
+    if not obj:
+        raise HTTPException(status_code=404, detail="Função não encontrada")
+    
+    # Verificar se a função está sendo usada por usuários
+    usuarios_com_funcao = db.query(models.UsuarioFuncao).filter(models.UsuarioFuncao.funcao_id == funcao_id).count()
+    if usuarios_com_funcao > 0:
+        raise HTTPException(status_code=400, detail="Não é possível excluir uma função que está sendo usada por usuários")
+    
+    # Soft delete - marcar como inativo
+    obj.ativo = False
+    db.add(obj)
+    db.commit()
+    return None
+
+# Endpoint para atualizar funções de um usuário
+@app.put("/api/usuarios/{usuario_id}/funcoes", response_model=schemas.UsuarioOut)
+def update_usuario_funcoes(usuario_id: int, payload: schemas.UsuarioFuncoesUpdate, current_user: models.Usuario = Depends(has_permission("usuarios.editar")), db: Session = Depends(get_db)):
+    
+    usuario = db.query(models.Usuario).filter(models.Usuario.id == usuario_id).first()
+    if not usuario:
+        raise HTTPException(status_code=404, detail="Usuário não encontrado")
+    
+    # Verificar se todas as funções existem e estão ativas
+    funcoes = db.query(models.Funcao).filter(
+        models.Funcao.id.in_(payload.funcao_ids),
+        models.Funcao.ativo == True
+    ).all()
+    if len(funcoes) != len(payload.funcao_ids):
+        raise HTTPException(status_code=400, detail="Uma ou mais funções não foram encontradas ou estão inativas")
+    
+    # Remover funções antigas do usuário
+    db.query(models.UsuarioFuncao).filter(models.UsuarioFuncao.usuario_id == usuario_id).delete()
+    
+    # Adicionar novas funções
+    for funcao_id in payload.funcao_ids:
+        usuario_funcao = models.UsuarioFuncao(usuario_id=usuario_id, funcao_id=funcao_id)
+        db.add(usuario_funcao)
+    
+    db.commit()
+    db.refresh(usuario)
+    return usuario
 
 # Endpoints para Comentários
 @app.get("/api/chamados/{chamado_id}/comentarios", response_model=List[schemas.ChamadoComentarioOut])
@@ -540,19 +796,9 @@ def delete_departamento(departamento_id: int, db: Session = Depends(get_db)):
 
 # Endpoints de Notificações
 @app.get("/api/notificacoes", response_model=List[schemas.NotificacaoComLeitura])
-def list_notificacoes(current_user: models.Usuario = Depends(get_current_user), db: Session = Depends(get_db)):
-    # Buscar notificações que correspondem ao role do usuário
-    from sqlalchemy import text
-    try:
-        # Tentar usar o operador JSON @> com cast explícito
-        notificacoes = db.query(models.Notificacao).filter(
-            text(f"roles::jsonb @> '\"{current_user.tipo}\"'")
-        ).order_by(models.Notificacao.criadoEm.desc()).all()
-    except Exception:
-        # Fallback: usar LIKE para buscar o role no JSON
-        notificacoes = db.query(models.Notificacao).filter(
-            models.Notificacao.roles.like(f'%"{current_user.tipo}"%')
-        ).order_by(models.Notificacao.criadoEm.desc()).all()
+def list_notificacoes(current_user: models.Usuario = Depends(has_permission("notificacoes.visualizar")), db: Session = Depends(get_db)):
+    # Buscar todas as notificações (usuário já tem permissão verificada)
+    notificacoes = db.query(models.Notificacao).order_by(models.Notificacao.criadoEm.desc()).all()
     
     # Adicionar informação de leitura para cada notificação
     result = []
@@ -579,14 +825,10 @@ def list_notificacoes(current_user: models.Usuario = Depends(get_current_user), 
     return result
 
 @app.get("/api/notificacoes/{notificacao_id}", response_model=schemas.NotificacaoOut)
-def get_notificacao(notificacao_id: int, current_user: models.Usuario = Depends(get_current_user), db: Session = Depends(get_db)):
+def get_notificacao(notificacao_id: int, current_user: models.Usuario = Depends(has_permission("notificacoes.visualizar")), db: Session = Depends(get_db)):
     obj = db.query(models.Notificacao).filter(models.Notificacao.id == notificacao_id).first()
     if not obj:
         raise HTTPException(status_code=404, detail="Notificação não encontrada")
-    
-    # Verificar se o usuário tem permissão para ver esta notificação
-    if current_user.tipo not in obj.roles:
-        raise HTTPException(status_code=403, detail="Sem permissão para acessar esta notificação")
     
     return obj
 
@@ -602,6 +844,28 @@ def create_notificacao(payload: schemas.NotificacaoCreate, current_user: models.
     db.add(obj)
     db.commit()
     db.refresh(obj)
+    
+    # Enviar email de notificação
+    try:
+        # Determinar o tipo de notificação para o email
+        email_type = "info"
+        if "erro" in payload.tipo.lower() or "falha" in payload.tipo.lower():
+            email_type = "error"
+        elif "sucesso" in payload.tipo.lower() or "resolvido" in payload.tipo.lower():
+            email_type = "success"
+        elif "aviso" in payload.tipo.lower() or "alerta" in payload.tipo.lower():
+            email_type = "warning"
+        
+        asyncio.create_task(send_notification_email(
+            db=db,
+            notification_title=payload.titulo,
+            notification_message=payload.mensagem,
+            notification_type=email_type,
+            target_roles=payload.roles if payload.roles else None
+        ))
+    except Exception as e:
+        print(f"Erro ao enviar email para notificação {obj.id}: {e}")
+    
     return obj
 
 @app.put("/api/notificacoes/{notificacao_id}", response_model=schemas.NotificacaoOut)
@@ -634,8 +898,7 @@ def marcar_notificacao_lida(notificacao_id: int, current_user: models.Usuario = 
     if not notificacao:
         raise HTTPException(status_code=404, detail="Notificação não encontrada")
     
-    if current_user.tipo not in notificacao.roles:
-        raise HTTPException(status_code=403, detail="Sem permissão para acessar esta notificação")
+    # Permissão já verificada pela dependência has_permission
     
     # Verificar se já foi lida
     leitura_existente = db.query(models.NotificacaoLeitura).filter(
@@ -658,19 +921,9 @@ def marcar_notificacao_lida(notificacao_id: int, current_user: models.Usuario = 
 
 # Endpoint para marcar todas as notificações do usuário como lidas
 @app.post("/api/notificacoes/marcar-todas-lidas", status_code=201)
-def marcar_todas_notificacoes_lidas(current_user: models.Usuario = Depends(get_current_user), db: Session = Depends(get_db)):
-    # Buscar todas as notificações não lidas do usuário
-    from sqlalchemy import text
-    try:
-        # Tentar usar o operador JSON @> com cast explícito
-        notificacoes = db.query(models.Notificacao).filter(
-            text(f"roles::jsonb @> '\"{current_user.tipo}\"'")
-        ).all()
-    except Exception:
-        # Fallback: usar LIKE para buscar o role no JSON
-        notificacoes = db.query(models.Notificacao).filter(
-            models.Notificacao.roles.like(f'%"{current_user.tipo}"%')
-        ).all()
+def marcar_todas_notificacoes_lidas(current_user: models.Usuario = Depends(has_permission("notificacoes.visualizar")), db: Session = Depends(get_db)):
+    # Buscar todas as notificações do usuário
+    notificacoes = db.query(models.Notificacao).all()
     
     leituras_criadas = 0
     for notificacao in notificacoes:
@@ -693,8 +946,9 @@ def marcar_todas_notificacoes_lidas(current_user: models.Usuario = Depends(get_c
 
 # Função auxiliar para verificar acesso ao almoxarifado
 def verificar_acesso_almoxarifado(current_user: models.Usuario, categoria: str = None):
-    # Admin tem acesso total sempre
-    if current_user.tipo == "admin":
+    # Verificar se o usuário tem permissão para almoxarifado
+    user_permissions = [p.nome for funcao in current_user.funcoes for p in funcao.permissoes]
+    if "almoxarifado.visualizar" in user_permissions:
         return True
     
     # Verificar se o usuário pertence aos departamentos autorizados
@@ -703,8 +957,9 @@ def verificar_acesso_almoxarifado(current_user: models.Usuario, categoria: str =
     
     departamento_nome = current_user.departamento.nome.upper()
     
-    # RH tem acesso total
-    if "RH" in departamento_nome or "RECURSOS HUMANOS" in departamento_nome:
+    # Verificar se tem permissão de gerenciar almoxarifado (acesso total)
+    user_permissions = [p.nome for funcao in current_user.funcoes for p in funcao.permissoes]
+    if "almoxarifado.gerenciar" in user_permissions:
         return True
     
     # Serviços Gerais tem acesso APENAS a material de limpeza
@@ -755,29 +1010,18 @@ def list_materiais_almoxarifado(
 # ===== PESSOAS =====
 
 @app.get("/api/pessoas", response_model=List[schemas.PessoaOut])
-def list_pessoas(current_user: models.Usuario = Depends(get_current_user), db: Session = Depends(get_db)):
-    # Verificar se o usuário tem permissão para gerenciar pessoas (admin ou RH)
-    if current_user.tipo not in ["admin", "rh"]:
-        raise HTTPException(status_code=403, detail="Acesso negado")
-    
+def list_pessoas(current_user: models.Usuario = Depends(has_permission("pessoas.visualizar")), db: Session = Depends(get_db)):
     return db.query(models.Pessoa).order_by(models.Pessoa.nome).all()
 
 @app.get("/api/pessoas/{pessoa_id}", response_model=schemas.PessoaOut)
-def get_pessoa(pessoa_id: int, current_user: models.Usuario = Depends(get_current_user), db: Session = Depends(get_db)):
-    # Verificar se o usuário tem permissão para gerenciar pessoas (admin ou RH)
-    if current_user.tipo not in ["admin", "rh"]:
-        raise HTTPException(status_code=403, detail="Acesso negado")
-    
+def get_pessoa(pessoa_id: int, current_user: models.Usuario = Depends(has_permission("pessoas.visualizar")), db: Session = Depends(get_db)):
     pessoa = db.query(models.Pessoa).filter(models.Pessoa.id == pessoa_id).first()
     if not pessoa:
         raise HTTPException(status_code=404, detail="Pessoa não encontrada")
     return pessoa
 
 @app.post("/api/pessoas", response_model=schemas.PessoaOut)
-def create_pessoa(pessoa: schemas.PessoaCreate, current_user: models.Usuario = Depends(get_current_user), db: Session = Depends(get_db)):
-    # Verificar se o usuário tem permissão para gerenciar pessoas (admin ou RH)
-    if current_user.tipo not in ["admin", "rh"]:
-        raise HTTPException(status_code=403, detail="Acesso negado")
+def create_pessoa(pessoa: schemas.PessoaCreate, current_user: models.Usuario = Depends(has_permission("pessoas.criar")), db: Session = Depends(get_db)):
     
     # Verificar se já existe uma pessoa com este email
     existing_pessoa = db.query(models.Pessoa).filter(models.Pessoa.email == pessoa.email).first()
@@ -795,10 +1039,7 @@ def create_pessoa(pessoa: schemas.PessoaCreate, current_user: models.Usuario = D
         raise HTTPException(status_code=400, detail="Erro ao criar pessoa")
 
 @app.put("/api/pessoas/{pessoa_id}", response_model=schemas.PessoaOut)
-def update_pessoa(pessoa_id: int, pessoa: schemas.PessoaUpdate, current_user: models.Usuario = Depends(get_current_user), db: Session = Depends(get_db)):
-    # Verificar se o usuário tem permissão para gerenciar pessoas (admin ou RH)
-    if current_user.tipo not in ["admin", "rh"]:
-        raise HTTPException(status_code=403, detail="Acesso negado")
+def update_pessoa(pessoa_id: int, pessoa: schemas.PessoaUpdate, current_user: models.Usuario = Depends(has_permission("pessoas.editar")), db: Session = Depends(get_db)):
     
     db_pessoa = db.query(models.Pessoa).filter(models.Pessoa.id == pessoa_id).first()
     if not db_pessoa:
@@ -826,10 +1067,7 @@ def update_pessoa(pessoa_id: int, pessoa: schemas.PessoaUpdate, current_user: mo
         raise HTTPException(status_code=400, detail="Erro ao atualizar pessoa")
 
 @app.delete("/api/pessoas/{pessoa_id}")
-def delete_pessoa(pessoa_id: int, current_user: models.Usuario = Depends(get_current_user), db: Session = Depends(get_db)):
-    # Verificar se o usuário tem permissão para gerenciar pessoas (admin ou RH)
-    if current_user.tipo not in ["admin", "rh"]:
-        raise HTTPException(status_code=403, detail="Acesso negado")
+def delete_pessoa(pessoa_id: int, current_user: models.Usuario = Depends(has_permission("pessoas.excluir")), db: Session = Depends(get_db)):
     
     db_pessoa = db.query(models.Pessoa).filter(models.Pessoa.id == pessoa_id).first()
     if not db_pessoa:
@@ -848,11 +1086,7 @@ def delete_pessoa(pessoa_id: int, current_user: models.Usuario = Depends(get_cur
         raise HTTPException(status_code=400, detail="Erro ao excluir pessoa")
 
 @app.post("/api/pessoas/{pessoa_id}/conceder-acesso", response_model=schemas.UsuarioOut)
-def conceder_acesso(pessoa_id: int, acesso_data: schemas.ConcederAcessoRequest, current_user: models.Usuario = Depends(get_current_user), db: Session = Depends(get_db)):
-    # Verificar se o usuário tem permissão para gerenciar pessoas (admin ou RH)
-    if current_user.tipo not in ["admin", "rh"]:
-        raise HTTPException(status_code=403, detail="Acesso negado")
-    
+def conceder_acesso(pessoa_id: int, acesso_data: schemas.ConcederAcessoRequest, current_user: models.Usuario = Depends(has_permission("usuarios.criar")), db: Session = Depends(get_db)):
     # Verificar se a pessoa existe
     pessoa = db.query(models.Pessoa).filter(models.Pessoa.id == pessoa_id).first()
     if not pessoa:
@@ -867,6 +1101,14 @@ def conceder_acesso(pessoa_id: int, acesso_data: schemas.ConcederAcessoRequest, 
     if existing_user:
         raise HTTPException(status_code=400, detail="Já existe um usuário com este email")
     
+    # Verificar se todas as funções existem e estão ativas
+    funcoes = db.query(models.Funcao).filter(
+        models.Funcao.id.in_(acesso_data.funcao_ids),
+        models.Funcao.ativo == True
+    ).all()
+    if len(funcoes) != len(acesso_data.funcao_ids):
+        raise HTTPException(status_code=400, detail="Uma ou mais funções não foram encontradas ou estão inativas")
+    
     try:
         # Criar usuário baseado na pessoa
         hashed_password = get_password_hash(acesso_data.senha)
@@ -874,13 +1116,19 @@ def conceder_acesso(pessoa_id: int, acesso_data: schemas.ConcederAcessoRequest, 
             nome=pessoa.nome,
             email=pessoa.email,
             senha=hashed_password,
-            tipo=acesso_data.tipo,
             departamento_id=pessoa.departamento_id,
             pessoa_id=pessoa.id,
             ativo=True
         )
         
         db.add(db_usuario)
+        db.commit()
+        
+        # Adicionar funções ao usuário
+        for funcao_id in acesso_data.funcao_ids:
+            usuario_funcao = models.UsuarioFuncao(usuario_id=db_usuario.id, funcao_id=funcao_id)
+            db.add(usuario_funcao)
+        
         db.commit()
         db.refresh(db_usuario)
         return db_usuario
@@ -1876,8 +2124,10 @@ def list_requisicoes(
     if departamento_id:
         query = query.filter(models.Requisicao.departamento_id == departamento_id)
     
-    # Se não for admin, mostrar apenas requisições do próprio departamento ou próprias requisições
-    if current_user.tipo != "ADMIN":
+    # Verificar se tem permissão para ver todas as requisições
+    user_permissions = [p.nome for funcao in current_user.funcoes for p in funcao.permissoes]
+    if "requisicoes.gerenciar" not in user_permissions:
+        # Se não tem permissão de gerenciar, mostrar apenas requisições do próprio departamento ou próprias requisições
         query = query.filter(
             or_(
                 models.Requisicao.solicitante_id == current_user.id,
@@ -1890,7 +2140,7 @@ def list_requisicoes(
 @app.get("/api/requisicoes/{requisicao_id}", response_model=schemas.RequisicaoOut)
 def get_requisicao(
     requisicao_id: int,
-    current_user: models.Usuario = Depends(get_current_user),
+    current_user: models.Usuario = Depends(has_permission("requisicoes.visualizar")),
     db: Session = Depends(get_db)
 ):
     requisicao = db.query(models.Requisicao).filter(
@@ -1899,12 +2149,6 @@ def get_requisicao(
     
     if not requisicao:
         raise HTTPException(status_code=404, detail="Requisição não encontrada")
-    
-    # Verificar permissão de acesso
-    if (current_user.tipo != "ADMIN" and 
-        requisicao.solicitante_id != current_user.id and 
-        requisicao.departamento_id != current_user.departamento_id):
-        raise HTTPException(status_code=403, detail="Acesso negado")
     
     return requisicao
 
@@ -1941,11 +2185,9 @@ def update_requisicao(
 @app.put("/api/requisicoes/{requisicao_id}/aprovar", response_model=schemas.RequisicaoOut)
 def aprovar_requisicao(
     requisicao_id: int,
-    current_user: models.Usuario = Depends(get_current_user),
+    current_user: models.Usuario = Depends(has_permission("requisicoes.aprovar")),
     db: Session = Depends(get_db)
 ):
-    # Verificar se tem permissão para aprovar (admin ou responsável pelo almoxarifado)
-    verificar_acesso_almoxarifado(current_user)
     
     requisicao = db.query(models.Requisicao).filter(
         models.Requisicao.id == requisicao_id
@@ -2081,9 +2323,10 @@ def cancelar_requisicao(
     if not requisicao:
         raise HTTPException(status_code=404, detail="Requisição não encontrada")
     
-    # Verificar se pode cancelar (solicitante ou admin, e apenas se pendente ou aprovada)
-    if (requisicao.solicitante_id != current_user.id and current_user.tipo != "ADMIN"):
-        raise HTTPException(status_code=403, detail="Apenas o solicitante ou admin pode cancelar")
+    # Verificar se pode cancelar (solicitante ou usuário com permissão de gerenciar)
+    user_permissions = [p.nome for funcao in current_user.funcoes for p in funcao.permissoes]
+    if (requisicao.solicitante_id != current_user.id and "requisicoes.gerenciar" not in user_permissions):
+        raise HTTPException(status_code=403, detail="Apenas o solicitante ou usuário com permissão pode cancelar")
     
     if requisicao.status not in [models.StatusRequisicaoEnum.PENDENTE, models.StatusRequisicaoEnum.APROVADA]:
         raise HTTPException(status_code=400, detail="Apenas requisições pendentes ou aprovadas podem ser canceladas")

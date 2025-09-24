@@ -19,6 +19,7 @@ import { MaterialLimpeza } from "./pages/warehouse";
 import { MaterialExpediente } from "./pages/warehouse";
 import Knowledge from "./pages/knowledge/knowledge";
 import Requisitions from "./pages/requisitions/Requisitions";
+import Settings from "./pages/settings/Settings";
 import { ThemeProvider } from "./components/ThemeProvider"; // 1. Importe o novo componente
 import { DashboardLayout } from "./components/DashboardLayout";
 
@@ -160,6 +161,16 @@ const App = () => (
                   <ProtectedRoute requiredPermission="usuario">
                     <DashboardLayout>
                       <Requisitions />
+                    </DashboardLayout>
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/settings"
+                element={
+                  <ProtectedRoute requiredPermission="sistema.configurar">
+                    <DashboardLayout>
+                      <Settings />
                     </DashboardLayout>
                   </ProtectedRoute>
                 }

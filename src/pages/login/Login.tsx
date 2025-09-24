@@ -18,48 +18,85 @@ const Login = () => {
   const { login, user } = useAuth()
   const { toast } = useToast()
 
+
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setIsLoading(true)
 
-    try {
-      const response = await apiLogin({ email, senha })
-      await login(response.access_token)
-      
-      // Aguardar um momento para o contexto atualizar o usuário
-      setTimeout(() => {
-        // Determinar redirecionamento baseado no tipo de usuário
-        const userType = response.user?.tipo || 'usuario'
-        let redirectPath = '/'
-        let description = "Redirecionando..."
-        
-        if (userType === 'rh') {
-          redirectPath = '/warehouse/material-expediente'
-          description = "Redirecionando para o almoxarifado..."
-        } else if (userType === 'servicos_gerais') {
-          redirectPath = '/warehouse/material-limpeza'
-          description = "Redirecionando para materiais de limpeza..."
-        } else if (userType === 'admin' || userType === 'tecnico') {
-          redirectPath = '/'
-          description = "Redirecionando para o dashboard..."
-        } else {
-          // Usuários normais vão para tickets
-          redirectPath = '/tickets'
-          description = "Redirecionando para tickets..."
-        }
-        
-        toast({
-          title: "Login realizado com sucesso!",
-          description,
-        })
-        
-        navigate(redirectPath)
-      }, 100)
-      
-    } catch (error) {
+    // Limpar e validar os dados antes de enviar
+    const emailLimpo = email.trim().toLowerCase()
+    const senhaLimpa = senha.trim()
+
+    // Validação básica
+    if (!emailLimpo || !senhaLimpa) {
       toast({
         title: "Erro no login",
-        description: error instanceof Error ? error.message : "Credenciais inválidas",
+        description: "Por favor, preencha todos os campos",
+        variant: "destructive",
+      })
+      setIsLoading(false)
+      return
+    }
+
+    try {
+      // Fazer login e obter dados do usuário diretamente da API
+      const loginResponse = await apiLogin({ email: emailLimpo, senha: senhaLimpa })
+      
+      // Atualizar o contexto de autenticação
+      await login(emailLimpo, senhaLimpa)
+      
+      // Usar os dados retornados diretamente da API para redirecionamento
+      const userData = loginResponse.user
+      const userType = userData?.tipo || 'usuario'
+      
+      // Verificar se o usuário tem funções de administrador ou técnico
+      const isAdmin = userData?.funcoes?.some((f: any) => f.nome === "Administrador") || userType === 'admin'
+      const isTecnico = userData?.funcoes?.some((f: any) => f.nome === "Técnico") || userType === 'tecnico'
+      
+      let redirectPath = '/'
+      let description = "Redirecionando..."
+      
+      if (userType === 'rh') {
+        redirectPath = '/warehouse/material-expediente'
+        description = "Redirecionando para o almoxarifado..."
+      } else if (userType === 'servicos_gerais') {
+        redirectPath = '/warehouse/material-limpeza'
+        description = "Redirecionando para materiais de limpeza..."
+      } else if (isAdmin || isTecnico) {
+        redirectPath = '/'
+        description = "Redirecionando para o dashboard..."
+      } else {
+        // Usuários normais vão para tickets
+        redirectPath = '/tickets'
+        description = "Redirecionando para tickets..."
+      }
+      
+      toast({
+        title: "Login realizado com sucesso!",
+        description,
+      })
+      
+      navigate(redirectPath)
+      
+    } catch (error) {
+      console.error('Erro no login:', error)
+      
+      let errorMessage = "Credenciais inválidas"
+      
+      if (error instanceof Error) {
+        if (error.message.includes("email válido")) {
+          errorMessage = "Por favor, insira um endereço de email válido"
+        } else if (error.message.includes("Credenciais inválidas")) {
+          errorMessage = "Email ou senha incorretos"
+        } else {
+          errorMessage = error.message
+        }
+      }
+      
+      toast({
+        title: "Erro no login",
+        description: errorMessage,
         variant: "destructive",
       })
     } finally {

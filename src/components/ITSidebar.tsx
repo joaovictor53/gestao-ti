@@ -38,25 +38,25 @@ const allItems = [
     title: "Dashboard",
     url: "/",
     icon: LayoutDashboard,
-    permission: "usuario" as const,
+    permission: "sistema.dashboard" as const,
   },
   {
     title: "Requisições",
     url: "/requisitions",
     icon: ClipboardList,
-    permission: "usuario" as const,
+    permission: "chamados.visualizar_proprios" as const,
   },
   {
     title: "Inventário TI",
     url: "/inventory",
     icon: Monitor,
-    permission: "tecnico" as const,
+    permission: "inventario.visualizar" as const,
   },
   {
     title: "Usuários",
     url: "/users",
     icon: Users,
-    permission: "admin" as const,
+    permission: "usuarios.visualizar" as const,
   },
 ];
 
@@ -65,35 +65,49 @@ const managementItems = [
     title: "Pessoas",
     url: "/people",
     icon: Contact,
-    permission: "admin" as const,
+    permission: "pessoas.visualizar" as const,
   },
   {
     title: "Base de Conhecimento",
     url: "/knowledge",
     icon: BookOpen,
-    permission: "usuario" as const,
+    permission: "sistema.dashboard" as const, // Disponível para todos os usuários autenticados
   },
   {
     title: "Configurações",
     url: "/settings",
     icon: Settings,
-    permission: "admin" as const,
+    permission: "sistema.configurar" as const,
   },
 ];
 
+// Ajuste: alinhar URLs com as rotas existentes em App.tsx
 const almoxarifadoItems = [
   {
     title: "Material de Expediente",
     url: "/warehouse/material-expediente",
     icon: Package,
-    permission: "rh" as const,
+    permission: "almoxarifado.visualizar" as const,
   },
   {
     title: "Material de Limpeza",
     url: "/warehouse/material-limpeza",
     icon: Droplets,
-    permission: "servicos_gerais" as const,
+    permission: "almoxarifado.visualizar" as const,
   },
+  // Itens abaixo podem ser reativados quando as rotas corresponderem
+  // {
+  //   title: "Estoque",
+  //   url: "/warehouse/stock",
+  //   icon: Boxes,
+  //   permission: "almoxarifado.visualizar" as const,
+  // },
+  // {
+  //   title: "Relatórios",
+  //   url: "/warehouse/reports",
+  //   icon: PackageSearch,
+  //   permission: "almoxarifado.visualizar" as const,
+  // },
 ];
 
 const supportItems = [
@@ -101,55 +115,40 @@ const supportItems = [
     title: "Tickets",
     url: "/tickets",
     icon: Ticket,
-    permission: "usuario" as const,
+    permission: "chamados.visualizar_proprios" as const,
   },
   {
     title: "Ajuda",
-    url: "/#",
+    url: "/help",
     icon: HelpCircle,
-    permission: "usuario" as const,
+    permission: "sistema.dashboard" as const, // Disponível para todos os usuários autenticados
   },
 ];
 
 export function ITSidebar() {
-  const { state } = useSidebar();
-  const {
-    hasPermission,
-    user,
-    canAccessDashboard,
-    canAccessInventory,
-    canAccessUsers,
-    canAccessWarehouse,
-  } = useAuth();
+  const { hasPermission, canAccessWarehouse } = useAuth();
   const location = useLocation();
   const currentPath = location.pathname;
+  const { state } = useSidebar();
+  const [isAlmoxarifadoOpen, setIsAlmoxarifadoOpen] = useState(false);
+  
+  // Determinar se o sidebar está colapsado
   const collapsed = state === "collapsed";
-  const [almoxarifadoExpanded, setAlmoxarifadoExpanded] = useState(false);
 
-  // Filtrar itens principais baseado no controle de acesso específico
+  // Filtrar itens principais baseado nas permissões do usuário
   const filterMainItems = () => {
     return allItems.filter((item) => {
-      switch (item.title) {
-        case "Dashboard":
-          return canAccessDashboard();
-        case "Inventário TI":
-          return canAccessInventory();
-        case "Usuários":
-          return canAccessUsers();
-        default:
-          return hasPermission(item.permission);
+      if (item.permission) {
+        return hasPermission(item.permission);
       }
+      return true;
     });
   };
 
-  // Filtrar itens de gerenciamento - apenas configurações e pessoas para admins
+  // Filtrar itens de gerenciamento
   const filterManagementItems = () => {
     return managementItems.filter((item) => {
-      if (item.title === "Configurações" || item.title === "Pessoas") {
-        return hasPermission("admin");
-      }
-      // Base de Conhecimento disponível para todos os usuários autenticados
-      return true;
+      return hasPermission(item.permission);
     });
   };
 
@@ -157,11 +156,6 @@ export function ITSidebar() {
   const filterAlmoxarifadoItems = () => {
     if (!canAccessWarehouse()) return [];
     return almoxarifadoItems.filter((item) => {
-      // Material de Limpeza: acessível para RH e Serviços Gerais
-      if (item.title === "Material de Limpeza") {
-        return hasPermission("rh") || hasPermission("servicos_gerais");
-      }
-      // Outros itens seguem a permissão padrão
       return hasPermission(item.permission);
     });
   };
@@ -169,16 +163,7 @@ export function ITSidebar() {
   // Suporte disponível para usuários autenticados com acesso a tickets
   const filterSupportItems = () => {
     return supportItems.filter((item) => {
-      if (item.title === "Tickets") {
-        // Tickets disponíveis para: admin, tecnico, usuario, rh, servicos_gerais
-        return (
-          hasPermission("usuario") ||
-          hasPermission("rh") ||
-          hasPermission("servicos_gerais")
-        );
-      }
-      // Ajuda sempre disponível para todos os usuários autenticados
-      return true;
+      return hasPermission(item.permission);
     });
   };
 
@@ -255,7 +240,7 @@ export function ITSidebar() {
                 <SidebarMenuItem>
                   <SidebarMenuButton
                     onClick={() =>
-                      setAlmoxarifadoExpanded(!almoxarifadoExpanded)
+                      setIsAlmoxarifadoOpen(!isAlmoxarifadoOpen)
                     }
                     className="w-full justify-between"
                   >
@@ -266,13 +251,13 @@ export function ITSidebar() {
                     {!collapsed && (
                       <ChevronDown
                         className={`h-4 w-4 transition-transform ${
-                          almoxarifadoExpanded ? "rotate-180" : ""
+                          isAlmoxarifadoOpen ? "rotate-180" : ""
                         }`}
                       />
                     )}
                   </SidebarMenuButton>
                 </SidebarMenuItem>
-                {almoxarifadoExpanded && !collapsed && (
+                {isAlmoxarifadoOpen && !collapsed && (
                   <div className="ml-4 space-y-1">
                     {filteredAlmoxarifadoItems.map((item) => (
                       <SidebarMenuItem key={item.title}>
@@ -314,3 +299,5 @@ export function ITSidebar() {
     </Sidebar>
   );
 }
+
+export default ITSidebar;

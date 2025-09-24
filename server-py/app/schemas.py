@@ -37,22 +37,65 @@ class DepartamentoOut(DepartamentoBase):
     class Config:
         from_attributes = True
 
+# Schemas para Permissão
+class PermissaoBase(BaseModel):
+    nome: str = Field(min_length=2, max_length=100)
+    descricao: Optional[str] = None
+    categoria: Optional[str] = Field(default=None, max_length=50)
+
+class PermissaoCreate(PermissaoBase):
+    pass
+
+class PermissaoOut(PermissaoBase):
+    id: int
+    criadoEm: datetime
+
+    class Config:
+        from_attributes = True
+
+# Schemas para Função (Role)
+class FuncaoBase(BaseModel):
+    nome: str = Field(min_length=2, max_length=100)
+    descricao: Optional[str] = None
+    ativo: Optional[bool] = Field(default=True)
+
+class FuncaoCreate(FuncaoBase):
+    permissao_ids: List[int] = Field(description="Lista de IDs das permissões para esta função")
+
+class FuncaoUpdate(BaseModel):
+    nome: Optional[str] = Field(default=None, min_length=2, max_length=100)
+    descricao: Optional[str] = None
+    ativo: Optional[bool] = None
+    permissao_ids: Optional[List[int]] = Field(default=None, description="Lista de IDs das permissões para esta função")
+
+class FuncaoOut(FuncaoBase):
+    id: int
+    criadoEm: datetime
+    atualizadoEm: Optional[datetime]
+    permissoes: List[PermissaoOut] = []
+
+    class Config:
+        from_attributes = True
+
 # Schemas para Usuario
 class UsuarioBase(BaseModel):
     nome: str = Field(min_length=2, max_length=100)
     email: EmailStr
     ativo: Optional[bool] = Field(default=True)
     departamento_id: Optional[int] = None
-    tipo: Optional[str] = Field(default="usuario")
 
 class UsuarioCreate(UsuarioBase):
     senha: str = Field(min_length=6, max_length=100)
+    funcao_ids: List[int] = Field(description="Lista de IDs das funções para este usuário")
 
 class UsuarioUpdate(BaseModel):
     nome: Optional[str] = Field(default=None, min_length=2, max_length=100)
     email: Optional[EmailStr] = None
     ativo: Optional[bool] = None
     departamento_id: Optional[int] = None
+
+class UsuarioFuncoesUpdate(BaseModel):
+    funcao_ids: List[int] = Field(description="Lista de IDs das funções para este usuário")
 
 class UsuarioOut(BaseModel):
     id: int
@@ -61,10 +104,11 @@ class UsuarioOut(BaseModel):
     ativo: Optional[bool]
     departamento_id: Optional[int]
     pessoa_id: Optional[int]
-    tipo: Optional[str]
     criadoEm: datetime
     atualizadoEm: Optional[datetime]
     departamento: Optional[DepartamentoOut] = None
+    funcoes: List[FuncaoOut] = []
+    permissoes: List[str] = []  # Lista agregada de todas as permissões do usuário
 
     class Config:
         from_attributes = True
@@ -103,7 +147,7 @@ class PessoaOut(PessoaBase):
 
 # Schema para conceder acesso (transformar pessoa em usuário)
 class ConcederAcessoRequest(BaseModel):
-    tipo: str = Field(description="admin, tecnico, usuario, rh, servicos_gerais")
+    funcao_ids: List[int] = Field(description="Lista de IDs das funções para este usuário")
     senha: str = Field(min_length=6, max_length=100)
 
 # Schemas para Comentários
@@ -205,6 +249,48 @@ class NotificacaoLeituraOut(BaseModel):
 
     class Config:
         from_attributes = True
+
+# Schemas para configuração de Email SMTP
+class EmailConfigBase(BaseModel):
+    smtp_host: str = Field(min_length=1, max_length=255)
+    smtp_port: int = Field(ge=1, le=65535)
+    smtp_username: str = Field(min_length=1, max_length=255)
+    smtp_use_tls: bool = Field(default=True)
+    from_email: EmailStr
+    from_name: str = Field(min_length=1, max_length=100)
+
+class EmailConfigCreate(EmailConfigBase):
+    smtp_password: str = Field(min_length=1, max_length=255)
+
+class EmailConfigUpdate(BaseModel):
+    smtp_host: Optional[str] = Field(default=None, min_length=1, max_length=255)
+    smtp_port: Optional[int] = Field(default=None, ge=1, le=65535)
+    smtp_username: Optional[str] = Field(default=None, min_length=1, max_length=255)
+    smtp_password: Optional[str] = Field(default=None, min_length=1, max_length=255)
+    smtp_use_tls: Optional[bool] = None
+    from_email: Optional[EmailStr] = None
+    from_name: Optional[str] = Field(default=None, min_length=1, max_length=100)
+
+class EmailConfigOut(EmailConfigBase):
+    # Não retorna a senha por segurança
+    pass
+
+class EmailTestRequest(BaseModel):
+    to_email: EmailStr
+    subject: str = Field(min_length=1, max_length=200)
+    message: str = Field(min_length=1)
+
+class EmailSendRequest(BaseModel):
+    to_emails: List[EmailStr] = Field(min_items=1, max_items=50)
+    subject: str = Field(min_length=1, max_length=200)
+    body: str = Field(min_length=1)
+    html_body: Optional[str] = None
+    cc_emails: Optional[List[EmailStr]] = Field(default=None, max_items=20)
+    bcc_emails: Optional[List[EmailStr]] = Field(default=None, max_items=20)
+
+class EmailResponse(BaseModel):
+    success: bool
+    message: str
 
 # Schema para notificações com status de leitura do usuário
 class NotificacaoComLeitura(NotificacaoOut):

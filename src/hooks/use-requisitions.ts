@@ -16,7 +16,8 @@ export const useRequisitions = () => {
     setError(null);
     
     try {
-      const data = await almoxarifadoService.getRequisicoes(filter);
+      // Ajuste: o serviço espera (status?: string, departamento_id?: number)
+      const data = await almoxarifadoService.getRequisicoes(filter?.status);
       setRequisitions(data);
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : 'Erro ao carregar requisições';

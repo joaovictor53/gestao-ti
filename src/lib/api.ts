@@ -1,7 +1,51 @@
-const API_BASE_URL =
-  window.location.hostname === "localhost"
-    ? "http://localhost:8000"
-    : `http://${window.location.hostname}:8000`;
+import { API_BASE_URL } from '../config/api';
+
+// Interfaces para RBAC
+export interface Permissao {
+  id: number;
+  nome: string;
+  descricao: string;
+  categoria: string;
+  ativo: boolean;
+  criadoEm: string;
+  atualizadoEm?: string;
+}
+
+export interface PermissaoCreate {
+  nome: string;
+  descricao: string;
+  categoria: string;
+}
+
+export interface PermissaoUpdate {
+  nome?: string;
+  descricao?: string;
+  categoria?: string;
+  ativo?: boolean;
+}
+
+export interface Funcao {
+  id: number;
+  nome: string;
+  descricao: string;
+  ativo: boolean;
+  criadoEm: string;
+  atualizadoEm?: string;
+  permissoes?: Permissao[];
+}
+
+export interface FuncaoCreate {
+  nome: string;
+  descricao: string;
+  permissoes_ids?: number[];
+}
+
+export interface FuncaoUpdate {
+  nome?: string;
+  descricao?: string;
+  ativo?: boolean;
+  permissoes_ids?: number[];
+}
 
 // Interfaces para Autenticação
 export interface LoginRequest {
@@ -19,9 +63,11 @@ export interface AuthUser {
   id: number;
   nome: string;
   email: string;
-  tipo: string;
+  tipo?: string; // Mantido para compatibilidade durante migração
   departamento_id?: number;
   departamento?: Departamento;
+  funcoes?: Funcao[];
+  permissoes?: string[]; // Lista agregada de permissões
 }
 
 // Interfaces para Departamentos
@@ -106,7 +152,7 @@ export interface PessoaUpdate {
 }
 
 export interface ConcederAcessoRequest {
-  tipo: string;
+  funcao_ids: number[];
   senha: string;
 }
 
@@ -636,7 +682,8 @@ export const getNotificacoesUsuario = async (
 // ===== AUTENTICAÇÃO =====
 
 // Função para fazer login
-export const login = async (credentials: LoginRequest): Promise<Token> => {
+export const login = async (credentials: LoginRequest): Promise<LoginResponse> => {
+  
   const response = await fetch(`${API_BASE_URL}/api/auth/login`, {
     method: "POST",
     headers: {
@@ -647,6 +694,18 @@ export const login = async (credentials: LoginRequest): Promise<Token> => {
 
   if (!response.ok) {
     const error = await response.json();
+    
+    // Tratar erros de validação (422)
+    if (response.status === 422 && Array.isArray(error.detail)) {
+      const validationErrors = error.detail.map((err: any) => {
+        if (err.loc && err.loc.includes('email')) {
+          return "Por favor, insira um endereço de email válido.";
+        }
+        return err.msg || "Dados inválidos";
+      });
+      throw new Error(validationErrors[0] || "Dados de entrada inválidos");
+    }
+    
     throw new Error(error.detail || "Erro ao fazer login");
   }
 
@@ -829,6 +888,72 @@ export const marcarTodasNotificacoesLidas = async (
 ): Promise<void> => {
   return request<void>("/api/notificacoes/marcar-todas-lidas", {
     method: "POST",
+  });
+};
+
+// ===== PERMISSÕES =====
+
+export const getPermissoes = async (): Promise<Permissao[]> => {
+  return request<Permissao[]>("/api/permissoes");
+};
+
+export const getPermissao = async (id: number): Promise<Permissao> => {
+  return request<Permissao>(`/api/permissoes/${id}`);
+};
+
+export const createPermissao = async (data: PermissaoCreate): Promise<Permissao> => {
+  return request<Permissao>("/api/permissoes", {
+    method: "POST",
+    body: JSON.stringify(data),
+  });
+};
+
+export const updatePermissao = async (
+  id: number,
+  data: PermissaoUpdate
+): Promise<Permissao> => {
+  return request<Permissao>(`/api/permissoes/${id}`, {
+    method: "PUT",
+    body: JSON.stringify(data),
+  });
+};
+
+export const deletePermissao = async (id: number): Promise<void> => {
+  return request<void>(`/api/permissoes/${id}`, {
+    method: "DELETE",
+  });
+};
+
+// ===== FUNÇÕES =====
+
+export const getFuncoes = async (): Promise<Funcao[]> => {
+  return request<Funcao[]>("/api/funcoes");
+};
+
+export const getFuncao = async (id: number): Promise<Funcao> => {
+  return request<Funcao>(`/api/funcoes/${id}`);
+};
+
+export const createFuncao = async (data: FuncaoCreate): Promise<Funcao> => {
+  return request<Funcao>("/api/funcoes", {
+    method: "POST",
+    body: JSON.stringify(data),
+  });
+};
+
+export const updateFuncao = async (
+  id: number,
+  data: FuncaoUpdate
+): Promise<Funcao> => {
+  return request<Funcao>(`/api/funcoes/${id}`, {
+    method: "PUT",
+    body: JSON.stringify(data),
+  });
+};
+
+export const deleteFuncao = async (id: number): Promise<void> => {
+  return request<void>(`/api/funcoes/${id}`, {
+    method: "DELETE",
   });
 };
 

@@ -1,161 +1,270 @@
-import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react'
-import { getCurrentUser, getAuthToken, logout as apiLogout, type AuthUser } from '@/lib/api'
+import React, { createContext, useContext, useState, useEffect } from "react";
+import { AuthUser, login as apiLogin, getCurrentUser } from "../lib/api";
 
 interface AuthContextType {
-  user: AuthUser | null
-  isLoading: boolean
-  isAuthenticated: boolean
-  login: (token: string) => Promise<void>
-  logout: () => void
-  hasPermission: (requiredType: 'admin' | 'tecnico' | 'usuario' | 'rh' | 'servicos_gerais') => boolean
-  canAccessDashboard: () => boolean
-  canAccessInventory: () => boolean
-  canAccessUsers: () => boolean
-  canAccessWarehouse: () => boolean
-  getWarehouseAccess: () => 'full' | 'cleaning_only' | 'office_only'
+  user: AuthUser | null;
+  login: (email: string, password: string) => Promise<void>;
+  logout: () => void;
+  isLoading: boolean;
+  isAuthenticated: boolean;
+  hasPermission: (permission: string) => boolean;
+  canAccessDashboard: () => boolean;
+  canAccessInventory: () => boolean;
+  canAccessUsers: () => boolean;
+  canAccessWarehouse: () => boolean;
+  canAccessPeople: () => boolean;
+  canAccessTickets: () => boolean;
+  canAccessDepartments: () => boolean;
+  canAccessNotifications: () => boolean;
+  canAccessRoles: () => boolean;
+  canAccessPermissions: () => boolean;
+  getWarehouseAccess: () => {
+    canView: boolean;
+    canEdit: boolean;
+    canCreate: boolean;
+    canDelete: boolean;
+  };
 }
 
-const AuthContext = createContext<AuthContextType | undefined>(undefined)
+const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export const useAuth = () => {
-  const context = useContext(AuthContext)
+  const context = useContext(AuthContext);
   if (context === undefined) {
-    throw new Error('useAuth must be used within an AuthProvider')
+    throw new Error("useAuth must be used within an AuthProvider");
   }
-  return context
-}
+  return context;
+};
 
-interface AuthProviderProps {
-  children: ReactNode
-}
-
-export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
-  const [user, setUser] = useState<AuthUser | null>(null)
-  const [isLoading, setIsLoading] = useState(true)
-
-  const loadUser = async () => {
-    try {
-      const token = getAuthToken()
-      if (token) {
-        const userData = await getCurrentUser(token)
-        setUser(userData)
-      }
-    } catch (error) {
-      console.error('Erro ao carregar usuário:', error)
-      // Se houver erro, limpar token inválido
-      apiLogout()
-    } finally {
-      setIsLoading(false)
-    }
-  }
+export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
+  children,
+}) => {
+  const [user, setUser] = useState<AuthUser | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    loadUser()
-  }, [])
+    const initAuth = async () => {
+      const token = localStorage.getItem("auth_token");
+      if (token) {
+        try {
+          const userData = await getCurrentUser(token);
+          setUser(userData);
+        } catch (error) {
+          console.error("Erro ao verificar autenticação:", error);
+          localStorage.removeItem("auth_token");
+          localStorage.removeItem("user_data");
+        }
+      }
+      setIsLoading(false);
+    };
 
-  const login = async (token: string) => {
+    initAuth();
+  }, []);
+
+  const login = async (email: string, password: string) => {
     try {
-      console.log('🔐 Login attempt:', {
-        tokenReceived: !!token,
-        tokenLength: token?.length || 0,
-        tokenPreview: token ? `${token.substring(0, 20)}...` : 'No token'
-      })
-      
-      localStorage.setItem('auth_token', token)
-      console.log('💾 Token stored in localStorage')
-      
-      const userData = await getCurrentUser(token)
-      console.log('👤 User data received:', userData)
-      
-      setUser(userData)
-      console.log('✅ Login successful')
+      const response = await apiLogin({ email, senha: password });
+      localStorage.setItem("auth_token", response.access_token);
+      localStorage.setItem("user_data", JSON.stringify(response.user));
+      setUser(response.user);
     } catch (error) {
-      console.error('❌ Login failed:', error)
-      localStorage.removeItem('auth_token')
-      throw error
+      throw error;
     }
-  }
+  };
 
   const logout = () => {
-    apiLogout()
-    setUser(null)
-  }
+    localStorage.removeItem("auth_token");
+    localStorage.removeItem("user_data");
+    setUser(null);
+  };
 
-  const hasPermission = (requiredType: 'admin' | 'tecnico' | 'usuario' | 'rh' | 'servicos_gerais'): boolean => {
-    if (!user) return false
-    
-    // Hierarquia de permissões: admin > tecnico > usuario
-    const userType = user.tipo || 'usuario'
-    
-    switch (requiredType) {
-      case 'admin':
-        return userType === 'admin'
-      case 'tecnico':
-        return userType === 'admin' || userType === 'tecnico'
-      case 'usuario':
-        return userType === 'admin' || userType === 'tecnico' || userType === 'usuario' || userType === 'rh' || userType === 'servicos_gerais'
-      case 'rh':
-        return userType === 'admin' || userType === 'rh'
-      case 'servicos_gerais':
-        return userType === 'admin' || userType === 'servicos_gerais'
-      default:
-        return false
+  // Função principal para verificar permissões
+  const hasPermission = (permission: string): boolean => {
+    if (!user) {
+      return false;
     }
-  }
 
-  // Controle de acesso específico para diferentes seções
+    // Permissão básica: o dashboard deve aparecer para qualquer usuário autenticado
+    if (permission === "sistema.dashboard") {
+      return true;
+    }
+
+    // 1) Agregar permissões efetivas vindas de diferentes fontes (RBAC e funções)
+    const effectivePerms = new Set<string>();
+
+    // a) Lista agregada em user.permissoes (string[] ou objetos com { nome })
+    if (user.permissoes && Array.isArray(user.permissoes)) {
+      for (const p of user.permissoes as any[]) {
+        if (typeof p === "string") effectivePerms.add(p);
+        else if (p?.nome) effectivePerms.add(p.nome);
+      }
+    }
+
+    // b) Permissões aninhadas dentro de cada função do usuário (funcoes[i].permissoes)
+    if (user.funcoes && Array.isArray(user.funcoes)) {
+      for (const funcao of user.funcoes) {
+        if (Array.isArray(funcao.permissoes)) {
+          for (const p of funcao.permissoes as any[]) {
+            if (typeof p === "string") effectivePerms.add(p);
+            else if (p?.nome) effectivePerms.add(p.nome);
+          }
+        }
+      }
+    }
+
+    // c) Permissões básicas sempre presentes para usuário autenticado
+    effectivePerms.add("usuario");
+    effectivePerms.add("sistema.dashboard");
+
+    if (effectivePerms.has(permission)) {
+      return true;
+    }
+
+    // 2) Fallback de compatibilidade legado:
+    // Se user.tipo não estiver definido, inferir pelo nome das funções
+    // REMOVIDO: inferLegacyTipo e hasLegacyPermission
+    return false;
+  };
+
+  // Função de compatibilidade para sistema antigo
+  const hasLegacyPermission = (tipo: string | undefined, permission: string): boolean => {
+    if (!tipo) return false;
+
+    const legacyPermissions: Record<string, string[]> = {
+      admin: [
+        "usuario", // Permissão básica de usuário
+        "admin", // Permissão de administrador
+        // Acesso geral
+        "sistema.dashboard",
+        // Usuários
+        "usuarios.visualizar", "usuarios.criar", "usuarios.editar", "usuarios.excluir",
+        // Chamados
+        "chamados.visualizar_todos", "chamados.criar", "chamados.editar_todos", 
+        "chamados.gerenciar_status", "chamados.atribuir",
+        // Departamentos
+        "departamentos.visualizar", "departamentos.criar", "departamentos.editar", "departamentos.excluir",
+        // Pessoas
+        "pessoas.visualizar", "pessoas.criar", "pessoas.editar", "pessoas.excluir",
+        // Notificações
+        "notificacoes.visualizar", "notificacoes.criar", "notificacoes.editar", "notificacoes.excluir",
+        // Almoxarifado
+        "almoxarifado.visualizar", "almoxarifado.criar", "almoxarifado.editar", "almoxarifado.excluir",
+        // Inventário
+        "inventario.visualizar", "inventario.criar", "inventario.editar", "inventario.excluir",
+        // RBAC
+        "permissoes.visualizar", "permissoes.criar", "permissoes.editar", "permissoes.excluir",
+        "funcoes.visualizar", "funcoes.criar", "funcoes.editar", "funcoes.excluir",
+        // Sistema
+        "sistema.configurar",
+      ],
+      tecnico: [
+        "usuario",
+        "tecnico",
+        "sistema.dashboard",
+        "chamados.visualizar_todos", "chamados.criar", "chamados.editar_todos",
+        "chamados.gerenciar_status", "chamados.atribuir",
+        "inventario.visualizar", "inventario.criar", "inventario.editar",
+        "notificacoes.visualizar",
+      ],
+      rh: [
+        "usuario",
+        "sistema.dashboard",
+        "pessoas.visualizar", "pessoas.criar", "pessoas.editar", "pessoas.excluir",
+        "usuarios.visualizar", "usuarios.criar", "usuarios.editar",
+        "notificacoes.visualizar",
+      ],
+      almoxarifado: [
+        "usuario",
+        "sistema.dashboard",
+        "almoxarifado.visualizar", "almoxarifado.criar", "almoxarifado.editar", "almoxarifado.excluir",
+        "notificacoes.visualizar",
+      ],
+      servicos_gerais: [
+        "usuario",
+        "sistema.dashboard",
+        "almoxarifado.visualizar", "almoxarifado.criar", "almoxarifado.editar",
+        "notificacoes.visualizar",
+      ],
+      usuario: [
+        "usuario",
+        "sistema.dashboard",
+        "chamados.visualizar_proprios", "chamados.criar",
+        "notificacoes.visualizar",
+      ],
+    };
+
+    return legacyPermissions[tipo]?.includes(permission) || false;
+  };
+
+  // Funções de acesso específicas
   const canAccessDashboard = (): boolean => {
-    if (!user) return false
-    const userType = user.tipo || 'usuario'
-    return userType === 'admin' || userType === 'tecnico'
-  }
+    return hasPermission("sistema.dashboard") || !!user; // Dashboard básico para todos os usuários autenticados
+  };
 
   const canAccessInventory = (): boolean => {
-    if (!user) return false
-    const userType = user.tipo || 'usuario'
-    return userType === 'admin' || userType === 'tecnico'
-  }
+    return hasPermission("inventario.visualizar");
+  };
 
   const canAccessUsers = (): boolean => {
-    if (!user) return false
-    const userType = user.tipo || 'usuario'
-    return userType === 'admin' || userType === 'tecnico'
-  }
+    return hasPermission("usuarios.visualizar");
+  };
 
   const canAccessWarehouse = (): boolean => {
-    if (!user) return false
-    const userType = user.tipo || 'usuario'
-    return userType === 'admin' || userType === 'rh' || userType === 'servicos_gerais'
-  }
+    return hasPermission("almoxarifado.visualizar");
+  };
 
-  const getWarehouseAccess = (): 'full' | 'cleaning_only' | 'office_only' => {
-    if (!user) return 'office_only'
-    const userType = user.tipo || 'usuario'
-    
-    if (userType === 'admin' || userType === 'rh') {
-      return 'full'
-    } else if (userType === 'servicos_gerais') {
-      return 'cleaning_only'
-    }
-    // Usuários comuns podem solicitar materiais de expediente
-    return 'office_only'
-  }
+  const canAccessPeople = (): boolean => {
+    return hasPermission("pessoas.visualizar");
+  };
 
-  const isAuthenticated = !!user && !!getAuthToken()
+  const canAccessTickets = (): boolean => {
+    return hasPermission("chamados.visualizar_todos") || hasPermission("chamados.visualizar_proprios");
+  };
+
+  const canAccessDepartments = (): boolean => {
+    return hasPermission("departamentos.visualizar");
+  };
+
+  const canAccessNotifications = (): boolean => {
+    return hasPermission("notificacoes.visualizar");
+  };
+
+  const canAccessRoles = (): boolean => {
+    return hasPermission("funcoes.visualizar");
+  };
+
+  const canAccessPermissions = (): boolean => {
+    return hasPermission("permissoes.visualizar");
+  };
+
+  const getWarehouseAccess = () => {
+    return {
+      canView: hasPermission("almoxarifado.visualizar"),
+      canEdit: hasPermission("almoxarifado.editar"),
+      canCreate: hasPermission("almoxarifado.criar"),
+      canDelete: hasPermission("almoxarifado.excluir"),
+    };
+  };
 
   const value: AuthContextType = {
     user,
-    isLoading,
-    isAuthenticated,
     login,
     logout,
+    isLoading,
+    isAuthenticated: !!user,
     hasPermission,
     canAccessDashboard,
     canAccessInventory,
     canAccessUsers,
     canAccessWarehouse,
+    canAccessPeople,
+    canAccessTickets,
+    canAccessDepartments,
+    canAccessNotifications,
+    canAccessRoles,
+    canAccessPermissions,
     getWarehouseAccess,
-  }
+  };
 
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
-}
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+};

@@ -37,30 +37,46 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
     navigate("/login");
   };
 
-  const getTypeColor = (tipo: string) => {
-    switch (tipo) {
-      case "admin":
-        return "bg-red-100 text-red-800 hover:bg-red-200";
-      case "tecnico":
-        return "bg-blue-100 text-blue-800 hover:bg-blue-200";
-      case "usuario":
-        return "bg-green-100 text-green-800 hover:bg-green-200";
-      default:
-        return "bg-gray-100 text-gray-800 hover:bg-gray-200";
+  const getRoleColor = (funcoes: any[]) => {
+    if (!funcoes || funcoes.length === 0) {
+      return "bg-gray-100 text-gray-800 hover:bg-gray-200";
     }
+    
+    // Prioridade: Administrador > Técnico > RH > Almoxarifado > Usuário
+    if (funcoes.some(f => f.nome === "Administrador")) {
+      return "bg-red-100 text-red-800 hover:bg-red-200";
+    }
+    if (funcoes.some(f => f.nome === "Técnico")) {
+      return "bg-blue-100 text-blue-800 hover:bg-blue-200";
+    }
+    if (funcoes.some(f => f.nome === "RH")) {
+      return "bg-purple-100 text-purple-800 hover:bg-purple-200";
+    }
+    if (funcoes.some(f => f.nome === "Almoxarifado")) {
+      return "bg-orange-100 text-orange-800 hover:bg-orange-200";
+    }
+    return "bg-green-100 text-green-800 hover:bg-green-200";
   };
 
-  const getTypeLabel = (tipo: string) => {
-    switch (tipo) {
-      case "admin":
-        return "Administrador";
-      case "tecnico":
-        return "Técnico";
-      case "usuario":
-        return "Usuário";
-      default:
-        return "Usuário";
+  const getRoleLabel = (funcoes: any[]) => {
+    if (!funcoes || funcoes.length === 0) {
+      return "Usuário";
     }
+    
+    // Prioridade: Administrador > Técnico > RH > Almoxarifado > Usuário
+    if (funcoes.some(f => f.nome === "Administrador")) {
+      return "Administrador";
+    }
+    if (funcoes.some(f => f.nome === "Técnico")) {
+      return "Técnico";
+    }
+    if (funcoes.some(f => f.nome === "RH")) {
+      return "RH";
+    }
+    if (funcoes.some(f => f.nome === "Almoxarifado")) {
+      return "Almoxarifado";
+    }
+    return "Usuário";
   };
 
   const getUserInitials = (nome: string) => {
@@ -111,11 +127,9 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
                         <span className="text-sm font-medium">{user.nome}</span>
                         <Badge
                           variant="secondary"
-                          className={`text-xs ${getTypeColor(
-                            user.tipo || "usuario"
-                          )}`}
+                          className={`text-xs ${getRoleColor(user.funcoes || [])}`}
                         >
-                          {getTypeLabel(user.tipo || "usuario")}
+                          {getRoleLabel(user.funcoes || [])}
                         </Badge>
                       </div>
                       <ChevronDown className="h-4 w-4" />

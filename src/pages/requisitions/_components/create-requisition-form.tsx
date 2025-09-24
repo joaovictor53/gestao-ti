@@ -48,12 +48,31 @@ export const CreateRequisitionForm: React.FC<CreateRequisitionFormProps> = ({
   onOpenChange,
 }) => {
   const { toast } = useToast();
-  const { user, getWarehouseAccess } = useAuth();
+  const { user, hasPermission } = useAuth();
   const [loading, setLoading] = useState(false);
   const [materials, setMaterials] = useState<Material[]>([]);
   const [selectedMaterial, setSelectedMaterial] = useState<string>("");
   const [selectedItems, setSelectedItems] = useState<SelectedItem[]>([]);
   const [observacoes, setObservacoes] = useState("");
+
+  type AccessLevel = "full" | "cleaning_only" | "office_only";
+  const getAccessLevel = (): AccessLevel => {
+    const roleNames = (user?.funcoes || []).map((f: any) => (typeof f === "string" ? f : f?.nome)).filter(Boolean);
+    // Admin, RH ou Almoxarifado têm acesso completo
+    if (
+      roleNames.some((n: string) => ["Administrador", "RH", "Almoxarifado"].includes(n)) ||
+      hasPermission("almoxarifado.editar") ||
+      hasPermission("almoxarifado.excluir")
+    ) {
+      return "full";
+    }
+    // Serviços Gerais: apenas limpeza
+    if (roleNames.some((n: string) => n === "Serviços Gerais" || n === "Servicos Gerais")) {
+      return "cleaning_only";
+    }
+    // Usuário comum: apenas expediente
+    return "office_only";
+  };
 
   useEffect(() => {
     if (open) {
@@ -63,11 +82,10 @@ export const CreateRequisitionForm: React.FC<CreateRequisitionFormProps> = ({
 
   const loadMaterials = async () => {
     try {
-      const warehouseAccess = getWarehouseAccess();
+      const accessLevel = getAccessLevel();
       let allMaterials: Material[] = [];
 
-      if (warehouseAccess === 'full') {
-        // Admin e RH podem solicitar todos os tipos de material
+      if (accessLevel === "full") {
         const materiaisLimpeza = await almoxarifadoService.getMateriais(
           "MATERIAL_LIMPEZA"
         );
@@ -75,14 +93,12 @@ export const CreateRequisitionForm: React.FC<CreateRequisitionFormProps> = ({
           "MATERIAL_EXPEDIENTE"
         );
         allMaterials = [...materiaisLimpeza, ...materiaisExpediente];
-      } else if (warehouseAccess === 'cleaning_only') {
-        // Serviços Gerais podem solicitar apenas materiais de limpeza
+      } else if (accessLevel === "cleaning_only") {
         const materiaisLimpeza = await almoxarifadoService.getMateriais(
           "MATERIAL_LIMPEZA"
         );
         allMaterials = materiaisLimpeza;
-      } else if (warehouseAccess === 'office_only') {
-        // Usuários comuns podem solicitar apenas materiais de expediente
+      } else if (accessLevel === "office_only") {
         const materiaisExpediente = await almoxarifadoService.getMateriais(
           "MATERIAL_EXPEDIENTE"
         );
@@ -228,12 +244,14 @@ export const CreateRequisitionForm: React.FC<CreateRequisitionFormProps> = ({
                     Materiais Disponíveis para Requisição
                   </h4>
                   <p className="text-sm text-blue-700">
-                    {getWarehouseAccess() === 'full' 
-                      ? "Você pode solicitar materiais de limpeza e expediente."
-                      : getWarehouseAccess() === 'cleaning_only'
-                      ? "Você pode solicitar apenas materiais de limpeza."
-                      : "Você pode solicitar apenas materiais de expediente."
-                    }
+                    {(() => {
+                      const accessLevel = getAccessLevel();
+                      return accessLevel === "full"
+                        ? "Você pode solicitar materiais de limpeza e expediente."
+                        : accessLevel === "cleaning_only"
+                        ? "Você pode solicitar apenas materiais de limpeza."
+                        : "Você pode solicitar apenas materiais de expediente.";
+                    })()}
                   </p>
                 </div>
               </div>

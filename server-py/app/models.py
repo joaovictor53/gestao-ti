@@ -55,7 +55,50 @@ class Pessoa(Base):
     departamento = relationship("Departamento", back_populates="pessoas")
     usuario = relationship("Usuario", back_populates="pessoa", uselist=False)
 
-# Modelo básico de usuário para compatibilidade
+# Tabela de Permissões
+class Permissao(Base):
+    __tablename__ = "permissoes"
+    
+    id = Column(Integer, primary_key=True, index=True)
+    nome = Column(String(100), nullable=False, unique=True)  # ex: users:create, inventory:read
+    descricao = Column(Text, nullable=True)
+    categoria = Column(String(50), nullable=True)  # ex: usuarios, inventario, almoxarifado
+    criadoEm = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    
+    # Relationships
+    funcoes = relationship("Funcao", secondary="funcao_permissoes", back_populates="permissoes")
+
+# Tabela de Funções (Roles)
+class Funcao(Base):
+    __tablename__ = "funcoes"
+    
+    id = Column(Integer, primary_key=True, index=True)
+    nome = Column(String(100), nullable=False, unique=True)  # ex: Administrador, Técnico
+    descricao = Column(Text, nullable=True)
+    ativo = Column(Boolean, default=True)
+    criadoEm = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    atualizadoEm = Column(DateTime(timezone=True), onupdate=func.now(), server_default=func.now())
+    
+    # Relationships
+    permissoes = relationship("Permissao", secondary="funcao_permissoes", back_populates="funcoes")
+    usuarios = relationship("Usuario", secondary="usuario_funcoes", back_populates="funcoes")
+
+# Tabela de ligação Função-Permissão (muitos-para-muitos)
+class FuncaoPermissao(Base):
+    __tablename__ = "funcao_permissoes"
+    
+    funcao_id = Column(Integer, ForeignKey("funcoes.id"), primary_key=True)
+    permissao_id = Column(Integer, ForeignKey("permissoes.id"), primary_key=True)
+
+# Tabela de ligação Usuário-Função (muitos-para-muitos)
+class UsuarioFuncao(Base):
+    __tablename__ = "usuario_funcoes"
+    
+    usuario_id = Column(Integer, ForeignKey("usuarios.id"), primary_key=True)
+    funcao_id = Column(Integer, ForeignKey("funcoes.id"), primary_key=True)
+    atribuido_em = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
+
+# Modelo de usuário refatorado para RBAC
 class Usuario(Base):
     __tablename__ = "usuarios"
     
@@ -63,7 +106,6 @@ class Usuario(Base):
     nome = Column(String(100), nullable=False)
     email = Column(String(255), nullable=False, unique=True, index=True)
     senha = Column(String(255), nullable=False)  # Campo para senha hash
-    tipo = Column(String(20), nullable=False, default="usuario")  # admin, tecnico, usuario
     ativo = Column(Boolean, default=True)
     departamento_id = Column(Integer, ForeignKey("departamentos.id"), nullable=True)
     pessoa_id = Column(Integer, ForeignKey("pessoas.id"), nullable=True)  # Referência à pessoa
@@ -73,6 +115,7 @@ class Usuario(Base):
     # Relationships
     departamento = relationship("Departamento", back_populates="usuarios")
     pessoa = relationship("Pessoa", back_populates="usuario")
+    funcoes = relationship("Funcao", secondary="usuario_funcoes", back_populates="usuarios")
     chamados_criados = relationship("Chamado", foreign_keys="Chamado.criadoPorId", back_populates="criado_por")
     chamados_atribuidos = relationship("Chamado", foreign_keys="Chamado.atribuidoParaId", back_populates="atribuido_para")
     comentarios = relationship("ChamadoComentario", back_populates="usuario")
