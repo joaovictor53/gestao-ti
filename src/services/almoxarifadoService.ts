@@ -35,14 +35,35 @@ interface RequisicaoCreate {
   itens: RequisicaoItem[]
 }
 
+interface RequisicaoMaterialCreate {
+  departamento_id: number
+  justificativa?: string
+  itens: RequisicaoItem[]
+}
+
+interface RequisicaoComprasCreate {
+  departamento_id: number
+  justificativa?: string
+  descricao_materiais: string
+  justificativa_compra: string
+  valor_estimado?: string
+  urgencia?: 'BAIXA' | 'NORMAL' | 'ALTA' | 'URGENTE'
+}
+
 interface Requisicao {
   id: number
   solicitante_id: number
   aprovador_id?: number
   departamento_id: number
+  tipo?: 'MATERIAL_EXPEDIENTE_LIMPEZA' | 'COMPRAS'
   status: 'PENDENTE' | 'APROVADA' | 'REJEITADA' | 'CONCLUIDA' | 'CANCELADA'
   justificativa?: string
   motivo_rejeicao?: string
+  // Campos específicos para requisições de compras
+  descricao_materiais?: string
+  justificativa_compra?: string
+  valor_estimado?: string
+  urgencia?: string
   criadoEm: string
   atualizadoEm?: string
   solicitante?: {
@@ -59,7 +80,7 @@ interface Requisicao {
     id: number
     nome: string
   }
-  itens: Array<{
+  itens?: Array<{
     id: number
     material_id: number
     quantidade_solicitada: number
@@ -72,7 +93,7 @@ class AlmoxarifadoService {
     const token = localStorage.getItem('auth_token')
     return {
       'Content-Type': 'application/json',
-      'Authorization': `Bearer ${token}`
+      ...(token ? { 'Authorization': `Bearer ${token}` } : {})
     }
   }
 
@@ -183,6 +204,46 @@ class AlmoxarifadoService {
     }
   }
 
+  async criarRequisicaoMaterial(requisicao: RequisicaoMaterialCreate): Promise<Requisicao> {
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/requisicoes/material`, {
+        method: 'POST',
+        headers: this.getAuthHeaders(),
+        body: JSON.stringify(requisicao)
+      })
+      
+      if (!response.ok) {
+        const errorData = await response.json()
+        throw new Error(errorData.detail || `Erro ao criar requisição de material: ${response.statusText}`)
+      }
+      
+      return await response.json()
+    } catch (error) {
+      console.error('Erro ao criar requisição de material:', error)
+      throw error
+    }
+  }
+
+  async criarRequisicaoCompras(requisicao: RequisicaoComprasCreate): Promise<Requisicao> {
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/requisicoes/compras`, {
+        method: 'POST',
+        headers: this.getAuthHeaders(),
+        body: JSON.stringify(requisicao)
+      })
+      
+      if (!response.ok) {
+        const errorData = await response.json()
+        throw new Error(errorData.detail || `Erro ao criar requisição de compras: ${response.statusText}`)
+      }
+      
+      return await response.json()
+    } catch (error) {
+      console.error('Erro ao criar requisição de compras:', error)
+      throw error
+    }
+  }
+
   async getRequisicoes(status?: string, departamento_id?: number): Promise<Requisicao[]> {
     try {
       const params = new URLSearchParams()
@@ -200,6 +261,48 @@ class AlmoxarifadoService {
       return await response.json()
     } catch (error) {
       console.error('Erro ao buscar requisições:', error)
+      throw error
+    }
+  }
+
+  async getRequisicoesMaterial(status?: string, departamento_id?: number): Promise<Requisicao[]> {
+    try {
+      const params = new URLSearchParams()
+      if (status) params.append('status', status)
+      if (departamento_id) params.append('departamento_id', departamento_id.toString())
+      
+      const response = await fetch(`${API_BASE_URL}/api/requisicoes/material?${params}`, {
+        headers: this.getAuthHeaders()
+      })
+      
+      if (!response.ok) {
+        throw new Error(`Erro ao buscar requisições de material: ${response.statusText}`)
+      }
+      
+      return await response.json()
+    } catch (error) {
+      console.error('Erro ao buscar requisições de material:', error)
+      throw error
+    }
+  }
+
+  async getRequisicoesCompras(status?: string, departamento_id?: number): Promise<Requisicao[]> {
+    try {
+      const params = new URLSearchParams()
+      if (status) params.append('status', status)
+      if (departamento_id) params.append('departamento_id', departamento_id.toString())
+      
+      const response = await fetch(`${API_BASE_URL}/api/requisicoes/compras?${params}`, {
+        headers: this.getAuthHeaders()
+      })
+      
+      if (!response.ok) {
+        throw new Error(`Erro ao buscar requisições de compras: ${response.statusText}`)
+      }
+      
+      return await response.json()
+    } catch (error) {
+      console.error('Erro ao buscar requisições de compras:', error)
       throw error
     }
   }
@@ -352,4 +455,12 @@ class AlmoxarifadoService {
 }
 
 export const almoxarifadoService = new AlmoxarifadoService()
-export type { Material, MovimentacaoEstoque, Requisicao, RequisicaoCreate, RequisicaoItem }
+export type { 
+  Material, 
+  MovimentacaoEstoque, 
+  Requisicao, 
+  RequisicaoCreate, 
+  RequisicaoMaterialCreate,
+  RequisicaoComprasCreate,
+  RequisicaoItem 
+}

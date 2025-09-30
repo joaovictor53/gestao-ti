@@ -18,6 +18,12 @@ interface AuthContextType {
   canAccessNotifications: () => boolean;
   canAccessRoles: () => boolean;
   canAccessPermissions: () => boolean;
+  canAccessRequisitions: () => boolean;
+  canCreateMaterialRequisition: () => boolean;
+  canCreatePurchaseRequisition: () => boolean;
+  canViewMaterialRequisitions: () => boolean;
+  canViewPurchaseRequisitions: () => boolean;
+  canManageRequisitions: () => boolean;
   getWarehouseAccess: () => {
     canView: boolean;
     canEdit: boolean;
@@ -121,9 +127,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     }
 
     // 2) Fallback de compatibilidade legado:
-    // Se user.tipo não estiver definido, inferir pelo nome das funções
-    // REMOVIDO: inferLegacyTipo e hasLegacyPermission
-    return false;
+    // Se não encontrou a permissão no sistema RBAC, verificar permissões legadas
+    return hasLegacyPermission(user.tipo, permission);
   };
 
   // Função de compatibilidade para sistema antigo
@@ -172,6 +177,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         "pessoas.visualizar", "pessoas.criar", "pessoas.editar", "pessoas.excluir",
         "usuarios.visualizar", "usuarios.criar", "usuarios.editar",
         "notificacoes.visualizar",
+        // Requisições
+        "requisicoes.visualizar", "requisicoes.aprovar", "requisicoes.rejeitar",
       ],
       almoxarifado: [
         "usuario",
@@ -237,6 +244,34 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     return hasPermission("permissoes.visualizar");
   };
 
+  const canAccessRequisitions = (): boolean => {
+    return hasPermission("requisicoes.visualizar") || hasPermission("requisicoes_compras.visualizar");
+  };
+
+  const canCreateMaterialRequisition = (): boolean => {
+    return hasPermission("requisicoes.criar");
+  };
+
+  const canCreatePurchaseRequisition = (): boolean => {
+    return hasPermission("requisicoes_compras.criar");
+  };
+
+  const canViewMaterialRequisitions = (): boolean => {
+    return hasPermission("requisicoes.visualizar");
+  };
+
+  const canViewPurchaseRequisitions = (): boolean => {
+    return hasPermission("requisicoes_compras.visualizar");
+  };
+
+  const canManageRequisitions = (): boolean => {
+    return hasPermission("requisicoes.gerenciar") || 
+           hasPermission("requisicoes_compras.gerenciar") ||
+           hasPermission("requisicoes.aprovar") ||
+           hasPermission("requisicoes.rejeitar") ||
+           hasPermission("requisicoes.atender");
+  };
+
   const getWarehouseAccess = () => {
     return {
       canView: hasPermission("almoxarifado.visualizar"),
@@ -263,6 +298,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     canAccessNotifications,
     canAccessRoles,
     canAccessPermissions,
+    canAccessRequisitions,
+    canCreateMaterialRequisition,
+    canCreatePurchaseRequisition,
+    canViewMaterialRequisitions,
+    canViewPurchaseRequisitions,
+    canManageRequisitions,
     getWarehouseAccess,
   };
 

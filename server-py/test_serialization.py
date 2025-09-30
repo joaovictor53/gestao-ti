@@ -1,73 +1,75 @@
-#!/usr/bin/env python3
-"""
-Script para testar a serialização do EquipamentoOut
-"""
-import sys
 import os
-sys.path.append(os.path.dirname(os.path.abspath(__file__)))
-
-from app.database import get_db
-from app.models import Equipamento
-from app import schemas
-from sqlalchemy.orm import Session
+import sys
+from dotenv import load_dotenv
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
 import traceback
 
-def test_equipamento_serialization():
-    """Testa a serialização do EquipamentoOut"""
+# Carregar variáveis de ambiente
+load_dotenv()
+
+# Adicionar o diretório do projeto ao path
+sys.path.append(os.path.dirname(os.path.abspath(__file__)))
+
+from app import models, schemas
+
+def test_requisicao_serialization():
+    """Testar serialização de requisições"""
     try:
-        # Obter sessão do banco
-        db_gen = get_db()
-        db: Session = next(db_gen)
-        
-        print("=== TESTE DE SERIALIZAÇÃO EQUIPAMENTO ===")
-        
-        # Buscar equipamento ID 3
-        equipamento = db.query(Equipamento).filter(Equipamento.id == 3).first()
-        
-        if not equipamento:
-            print("Equipamento ID 3 não encontrado")
+        # Configurar banco de dados
+        DATABASE_URL = os.getenv("DATABASE_URL")
+        if not DATABASE_URL:
+            print("❌ DATABASE_URL não encontrada")
             return
+            
+        engine = create_engine(DATABASE_URL)
+        SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+        db = SessionLocal()
         
-        print(f"Equipamento encontrado: {equipamento.nome}")
-        print(f"Campos do equipamento:")
-        for attr in dir(equipamento):
-            if not attr.startswith('_') and not callable(getattr(equipamento, attr)):
-                value = getattr(equipamento, attr)
-                print(f"  {attr}: {value} ({type(value).__name__})")
+        print("🔍 Testando serialização de requisições...")
         
-        print("\n=== TESTANDO SERIALIZAÇÃO ===")
+        # Buscar uma requisição
+        requisicao = db.query(models.Requisicao).first()
         
-        # Tentar serializar com EquipamentoOut
+        if not requisicao:
+            print("❌ Nenhuma requisição encontrada no banco")
+            return
+            
+        print(f"✅ Requisição encontrada: ID {requisicao.id}")
+        print(f"   Tipo: {requisicao.tipo}")
+        print(f"   Status: {requisicao.status}")
+        print(f"   Solicitante ID: {requisicao.solicitante_id}")
+        
+        # Testar acesso aos relacionamentos
         try:
-            equipamento_out = schemas.EquipamentoOut.model_validate(equipamento)
-            print("Serialização EquipamentoOut: SUCESSO")
-            
-            # Converter para dict
-            equipamento_dict = equipamento_out.model_dump()
-            print(f"Conversão para dict: SUCESSO")
-            print(f"Campos serializados: {list(equipamento_dict.keys())}")
-            
+            print(f"   Solicitante: {requisicao.solicitante.nome if requisicao.solicitante else 'None'}")
         except Exception as e:
-            print(f"ERRO na serialização EquipamentoOut:")
-            print(f"  Tipo: {type(e).__name__}")
-            print(f"  Mensagem: {str(e)}")
-            print(f"  Traceback:")
-            traceback.print_exc()
+            print(f"❌ Erro ao acessar solicitante: {e}")
+            
+        try:
+            print(f"   Departamento: {requisicao.departamento.nome if requisicao.departamento else 'None'}")
+        except Exception as e:
+            print(f"❌ Erro ao acessar departamento: {e}")
+            
+        try:
+            print(f"   Itens: {len(requisicao.itens) if requisicao.itens else 0}")
+        except Exception as e:
+            print(f"❌ Erro ao acessar itens: {e}")
         
-        print("\n=== TESTE CONCLUÍDO ===")
+        # Tentar serializar com Pydantic
+        try:
+            requisicao_out = schemas.RequisicaoOut.model_validate(requisicao)
+            print("✅ Serialização com Pydantic bem-sucedida")
+            print(f"   JSON: {requisicao_out.model_dump_json()[:200]}...")
+        except Exception as e:
+            print(f"❌ Erro na serialização Pydantic: {e}")
+            print(f"   Traceback: {traceback.format_exc()}")
+        
+        db.close()
         
     except Exception as e:
-        print(f"\n=== ERRO GERAL ===")
-        print(f"Tipo do erro: {type(e).__name__}")
-        print(f"Mensagem: {str(e)}")
-        print(f"\nTraceback completo:")
-        traceback.print_exc()
-    
-    finally:
-        try:
-            db.close()
-        except:
-            pass
+        print(f"❌ Erro geral: {e}")
+        print(f"   Traceback: {traceback.format_exc()}")
 
 if __name__ == "__main__":
-    test_equipamento_serialization()
+    test_requisicao_serialization()

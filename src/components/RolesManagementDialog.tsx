@@ -99,13 +99,21 @@ const RolesManagementDialog: React.FC<RolesManagementDialogProps> = ({ children 
 
     try {
       if (editingFuncao) {
-        await updateFuncao(editingFuncao.id, formData)
+        await updateFuncao(editingFuncao.id, {
+          nome: formData.nome,
+          descricao: formData.descricao,
+          permissao_ids: formData.permissoes,
+        })
         toast({
           title: "Sucesso",
           description: "Função atualizada com sucesso",
         })
       } else {
-        await createFuncao(formData)
+        await createFuncao({
+          nome: formData.nome,
+          descricao: formData.descricao,
+          permissao_ids: formData.permissoes,
+        })
         toast({
           title: "Sucesso",
           description: "Função criada com sucesso",
@@ -126,27 +134,23 @@ const RolesManagementDialog: React.FC<RolesManagementDialogProps> = ({ children 
   }
 
   const handleDelete = async (funcao: Funcao) => {
-    if (!confirm(`Tem certeza que deseja excluir a função "${funcao.nome}"?`)) {
-      return
-    }
-
-    setLoading(true)
-    try {
-      await deleteFuncao(funcao.id)
-      toast({
-        title: "Sucesso",
-        description: "Função excluída com sucesso",
-      })
-      await loadData()
-    } catch (error) {
-      toast({
-        title: "Erro",
-        description: "Erro ao excluir função",
-        variant: "destructive",
-      })
-    } finally {
-      setLoading(false)
-    }
+     setLoading(true)
+     try {
+      await deleteFuncao(funcao.id, `Tem certeza que deseja excluir a função "${funcao.nome}"? Esta ação não poderá ser desfeita.`)
+       toast({
+         title: "Sucesso",
+         description: "Função excluída com sucesso",
+       })
+       await loadData()
+     } catch (error) {
+       toast({
+         title: "Erro",
+         description: "Erro ao excluir função",
+         variant: "destructive",
+       })
+     } finally {
+       setLoading(false)
+     }
   }
 
   const handleEdit = (funcao: Funcao) => {

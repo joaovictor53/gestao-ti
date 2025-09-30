@@ -16,6 +16,7 @@ from .routers import email
 from .email_service import EmailService
 from .auth import get_current_user, has_permission
 import asyncio
+import logging
 
 # Configuração para hash de senhas
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
@@ -38,12 +39,16 @@ app.add_middleware(
         "http://127.0.0.1:3000",
         "http://localhost:8080", 
         "http://localhost:8081",
+        "http://localhost:8082",
         "http://127.0.0.1:8080",
         "http://127.0.0.1:8081",
+        "http://127.0.0.1:8082",
         "http://localhost:5173",
         "http://127.0.0.1:5173",
         "http://172.16.0.63:8080",
-        "http://172.16.0.63:8081"
+        "http://172.16.0.63:8081",
+        "http://172.16.0.63:8082",
+        "http://172.16.0.63:5173"
     ],
     allow_credentials=True,
     allow_methods=["*"],
@@ -210,14 +215,14 @@ def list_chamados(current_user: models.Usuario = Depends(get_current_user), db: 
     return []
 
 @app.get("/api/chamados/{chamado_id}", response_model=schemas.ChamadoOut)
-def get_chamado(chamado_id: int, db: Session = Depends(get_db)):
+def get_chamado(chamado_id: int, current_user: models.Usuario = Depends(get_current_user), db: Session = Depends(get_db)):
     obj = db.query(models.Chamado).filter(models.Chamado.id == chamado_id).first()
     if not obj:
         raise HTTPException(status_code=404, detail="Chamado não encontrado")
     return obj
 
 @app.post("/api/chamados", response_model=schemas.ChamadoOut, status_code=201)
-def create_chamado(payload: schemas.ChamadoCreate, current_user: models.Usuario = Depends(get_current_user), db: Session = Depends(get_db)):
+def create_chamado(payload: schemas.ChamadoCreate, current_user: models.Usuario = Depends(has_permission("chamados.criar")), db: Session = Depends(get_db)):
     obj = models.Chamado(
         titulo=payload.titulo,
         descricao=payload.descricao,
@@ -263,13 +268,13 @@ def create_chamado(payload: schemas.ChamadoCreate, current_user: models.Usuario 
     return obj
 
 @app.put("/api/chamados/{chamado_id}", response_model=schemas.ChamadoOut)
-def update_chamado(chamado_id: int, payload: schemas.ChamadoUpdate, current_user: models.Usuario = Depends(get_current_user), db: Session = Depends(get_db)):
+def update_chamado(chamado_id: int, payload: schemas.ChamadoUpdate, current_user: models.Usuario = Depends(has_permission("chamados.editar")), db: Session = Depends(get_db)):
     obj = db.query(models.Chamado).filter(models.Chamado.id == chamado_id).first()
     if not obj:
         raise HTTPException(status_code=404, detail="Chamado não encontrado")
     
     # Verificar permissões de edição
-    user_permissions = [p.nome for p in current_user.permissoes]
+    user_permissions = current_user.permissoes
     
     # Verificar se pode editar todos os chamados ou apenas os próprios
     can_edit_all = "chamados.editar_todos" in user_permissions
@@ -383,7 +388,7 @@ def update_chamado(chamado_id: int, payload: schemas.ChamadoUpdate, current_user
     return obj
 
 @app.delete("/api/chamados/{chamado_id}", status_code=204)
-def delete_chamado(chamado_id: int, db: Session = Depends(get_db)):
+def delete_chamado(chamado_id: int, current_user: models.Usuario = Depends(has_permission("chamados.excluir")), db: Session = Depends(get_db)):
     obj = db.query(models.Chamado).filter(models.Chamado.id == chamado_id).first()
     if not obj:
         raise HTTPException(status_code=404, detail="Chamado não encontrado")
@@ -397,7 +402,7 @@ def list_usuarios(current_user: models.Usuario = Depends(get_current_user), db: 
     return db.query(models.Usuario).order_by(models.Usuario.nome).all()
 
 @app.get("/api/usuarios/{usuario_id}", response_model=schemas.UsuarioOut)
-def get_usuario(usuario_id: int, db: Session = Depends(get_db)):
+def get_usuario(usuario_id: int, current_user: models.Usuario = Depends(get_current_user), db: Session = Depends(get_db)):
     obj = db.query(models.Usuario).filter(models.Usuario.id == usuario_id).first()
     if not obj:
         raise HTTPException(status_code=404, detail="Usuário não encontrado")
@@ -668,7 +673,7 @@ def update_usuario_funcoes(usuario_id: int, payload: schemas.UsuarioFuncoesUpdat
 
 # Endpoints para Comentários
 @app.get("/api/chamados/{chamado_id}/comentarios", response_model=List[schemas.ChamadoComentarioOut])
-def list_comentarios(chamado_id: int, db: Session = Depends(get_db)):
+def list_comentarios(chamado_id: int, current_user: models.Usuario = Depends(get_current_user), db: Session = Depends(get_db)):
     # Verificar se chamado existe
     chamado = db.query(models.Chamado).filter(models.Chamado.id == chamado_id).first()
     if not chamado:
@@ -679,7 +684,7 @@ def list_comentarios(chamado_id: int, db: Session = Depends(get_db)):
     ).order_by(models.ChamadoComentario.criadoEm.asc()).all()
 
 @app.post("/api/comentarios", response_model=schemas.ChamadoComentarioOut, status_code=201)
-def create_comentario(payload: schemas.ChamadoComentarioCreate, current_user: models.Usuario = Depends(get_current_user), db: Session = Depends(get_db)):
+def create_comentario(payload: schemas.ChamadoComentarioCreate, current_user: models.Usuario = Depends(has_permission("chamados.comentar")), db: Session = Depends(get_db)):
     # Verificar se chamado existe
     chamado = db.query(models.Chamado).filter(models.Chamado.id == payload.chamado_id).first()
     if not chamado:
@@ -708,11 +713,13 @@ def create_comentario(payload: schemas.ChamadoComentarioCreate, current_user: mo
     return obj
 
 @app.put("/api/comentarios/{comentario_id}", response_model=schemas.ChamadoComentarioOut)
-def update_comentario(comentario_id: int, payload: schemas.ChamadoComentarioUpdate, db: Session = Depends(get_db)):
+def update_comentario(comentario_id: int, payload: schemas.ChamadoComentarioUpdate, current_user: models.Usuario = Depends(has_permission("chamados.comentar")), db: Session = Depends(get_db)):
     obj = db.query(models.ChamadoComentario).filter(models.ChamadoComentario.id == comentario_id).first()
     if not obj:
         raise HTTPException(status_code=404, detail="Comentário não encontrado")
-    
+    # Permitir edição apenas pelo autor do comentário
+    if obj.usuario_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Você não tem permissão para editar este comentário")
     for field, value in payload.model_dump(exclude_unset=True).items():
         setattr(obj, field, value)
     db.add(obj)
@@ -721,28 +728,31 @@ def update_comentario(comentario_id: int, payload: schemas.ChamadoComentarioUpda
     return obj
 
 @app.delete("/api/comentarios/{comentario_id}", status_code=204)
-def delete_comentario(comentario_id: int, db: Session = Depends(get_db)):
+def delete_comentario(comentario_id: int, current_user: models.Usuario = Depends(has_permission("chamados.comentar")), db: Session = Depends(get_db)):
     obj = db.query(models.ChamadoComentario).filter(models.ChamadoComentario.id == comentario_id).first()
     if not obj:
         raise HTTPException(status_code=404, detail="Comentário não encontrado")
+    # Permitir exclusão apenas pelo autor do comentário
+    if obj.usuario_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Você não tem permissão para excluir este comentário")
     db.delete(obj)
     db.commit()
     return None
 
 # Endpoints de Departamentos
 @app.get("/api/departamentos", response_model=List[schemas.DepartamentoOut])
-def list_departamentos(db: Session = Depends(get_db)):
+def list_departamentos(current_user: models.Usuario = Depends(get_current_user), db: Session = Depends(get_db)):
     return db.query(models.Departamento).filter(models.Departamento.ativo == True).order_by(models.Departamento.nome).all()
 
 @app.get("/api/departamentos/{departamento_id}", response_model=schemas.DepartamentoOut)
-def get_departamento(departamento_id: int, db: Session = Depends(get_db)):
+def get_departamento(departamento_id: int, current_user: models.Usuario = Depends(get_current_user), db: Session = Depends(get_db)):
     obj = db.query(models.Departamento).filter(models.Departamento.id == departamento_id).first()
     if not obj:
         raise HTTPException(status_code=404, detail="Departamento não encontrado")
     return obj
 
 @app.post("/api/departamentos", response_model=schemas.DepartamentoOut, status_code=201)
-def create_departamento(payload: schemas.DepartamentoCreate, current_user: models.Usuario = Depends(get_current_user), db: Session = Depends(get_db)):
+def create_departamento(payload: schemas.DepartamentoCreate, current_user: models.Usuario = Depends(has_permission("departamentos.criar")), db: Session = Depends(get_db)):
     # Verificar se já existe um departamento com o mesmo nome
     existing = db.query(models.Departamento).filter(
         models.Departamento.nome == payload.nome,
@@ -770,7 +780,7 @@ def create_departamento(payload: schemas.DepartamentoCreate, current_user: model
             raise HTTPException(status_code=400, detail="Erro de integridade dos dados")
 
 @app.put("/api/departamentos/{departamento_id}", response_model=schemas.DepartamentoOut)
-def update_departamento(departamento_id: int, payload: schemas.DepartamentoUpdate, db: Session = Depends(get_db)):
+def update_departamento(departamento_id: int, payload: schemas.DepartamentoUpdate, current_user: models.Usuario = Depends(has_permission("departamentos.editar")), db: Session = Depends(get_db)):
     obj = db.query(models.Departamento).filter(models.Departamento.id == departamento_id).first()
     if not obj:
         raise HTTPException(status_code=404, detail="Departamento não encontrado")
@@ -783,7 +793,7 @@ def update_departamento(departamento_id: int, payload: schemas.DepartamentoUpdat
     return obj
 
 @app.delete("/api/departamentos/{departamento_id}", status_code=204)
-def delete_departamento(departamento_id: int, db: Session = Depends(get_db)):
+def delete_departamento(departamento_id: int, current_user: models.Usuario = Depends(has_permission("departamentos.excluir")), db: Session = Depends(get_db)):
     obj = db.query(models.Departamento).filter(models.Departamento.id == departamento_id).first()
     if not obj:
         raise HTTPException(status_code=404, detail="Departamento não encontrado")
@@ -833,7 +843,7 @@ def get_notificacao(notificacao_id: int, current_user: models.Usuario = Depends(
     return obj
 
 @app.post("/api/notificacoes", response_model=schemas.NotificacaoOut, status_code=201)
-def create_notificacao(payload: schemas.NotificacaoCreate, current_user: models.Usuario = Depends(get_current_user), db: Session = Depends(get_db)):
+def create_notificacao(payload: schemas.NotificacaoCreate, current_user: models.Usuario = Depends(has_permission("notificacoes.criar")), db: Session = Depends(get_db)):
     obj = models.Notificacao(
         chamado_id=payload.chamado_id,
         titulo=payload.titulo,
@@ -869,7 +879,7 @@ def create_notificacao(payload: schemas.NotificacaoCreate, current_user: models.
     return obj
 
 @app.put("/api/notificacoes/{notificacao_id}", response_model=schemas.NotificacaoOut)
-def update_notificacao(notificacao_id: int, payload: schemas.NotificacaoUpdate, current_user: models.Usuario = Depends(get_current_user), db: Session = Depends(get_db)):
+def update_notificacao(notificacao_id: int, payload: schemas.NotificacaoUpdate, current_user: models.Usuario = Depends(has_permission("notificacoes.editar")), db: Session = Depends(get_db)):
     obj = db.query(models.Notificacao).filter(models.Notificacao.id == notificacao_id).first()
     if not obj:
         raise HTTPException(status_code=404, detail="Notificação não encontrada")
@@ -882,7 +892,7 @@ def update_notificacao(notificacao_id: int, payload: schemas.NotificacaoUpdate, 
     return obj
 
 @app.delete("/api/notificacoes/{notificacao_id}", status_code=204)
-def delete_notificacao(notificacao_id: int, current_user: models.Usuario = Depends(get_current_user), db: Session = Depends(get_db)):
+def delete_notificacao(notificacao_id: int, current_user: models.Usuario = Depends(has_permission("notificacoes.excluir")), db: Session = Depends(get_db)):
     obj = db.query(models.Notificacao).filter(models.Notificacao.id == notificacao_id).first()
     if not obj:
         raise HTTPException(status_code=404, detail="Notificação não encontrada")
@@ -892,7 +902,7 @@ def delete_notificacao(notificacao_id: int, current_user: models.Usuario = Depen
 
 # Endpoint para marcar uma notificação como lida
 @app.post("/api/notificacoes/{notificacao_id}/marcar-lida", status_code=201)
-def marcar_notificacao_lida(notificacao_id: int, current_user: models.Usuario = Depends(get_current_user), db: Session = Depends(get_db)):
+def marcar_notificacao_lida(notificacao_id: int, current_user: models.Usuario = Depends(has_permission("notificacoes.visualizar")), db: Session = Depends(get_db)):
     # Verificar se a notificação existe e se o usuário tem permissão
     notificacao = db.query(models.Notificacao).filter(models.Notificacao.id == notificacao_id).first()
     if not notificacao:
@@ -945,23 +955,41 @@ def marcar_todas_notificacoes_lidas(current_user: models.Usuario = Depends(has_p
     return {"message": f"{leituras_criadas} notificações marcadas como lidas"}
 
 # Função auxiliar para verificar acesso ao almoxarifado
-def verificar_acesso_almoxarifado(current_user: models.Usuario, categoria: str = None):
-    # Verificar se o usuário tem permissão para almoxarifado
-    user_permissions = [p.nome for funcao in current_user.funcoes for p in funcao.permissoes]
+def verificar_acesso_almoxarifado(current_user: models.Usuario, categoria: str = None, acao: str = "visualizar"):
+    # Recolher permissões do usuário
+    user_permissions = [p.nome for funcao in getattr(current_user, "funcoes", []) for p in getattr(funcao, "permissoes", [])]
+
+    # Verificar permissões específicas para cada ação
+    if acao == "criar":
+        if "almoxarifado.criar" in user_permissions:
+            return True
+        raise HTTPException(status_code=403, detail="Permissão necessária: almoxarifado.criar")
+    
+    elif acao == "editar":
+        if "almoxarifado.editar" in user_permissions:
+            return True
+        raise HTTPException(status_code=403, detail="Permissão necessária: almoxarifado.editar")
+    
+    elif acao == "excluir":
+        if "almoxarifado.excluir" in user_permissions:
+            return True
+        raise HTTPException(status_code=403, detail="Permissão necessária: almoxarifado.excluir")
+    
+    elif acao == "movimentar":
+        if "almoxarifado.movimentar" in user_permissions:
+            return True
+        raise HTTPException(status_code=403, detail="Permissão necessária: almoxarifado.movimentar")
+
+    # Visualização: permite com 'visualizar'
     if "almoxarifado.visualizar" in user_permissions:
         return True
-    
-    # Verificar se o usuário pertence aos departamentos autorizados
-    if not current_user.departamento:
+
+    # Verificar se o usuário pertence aos departamentos autorizados (apenas para visualização)
+    if not getattr(current_user, "departamento", None):
         raise HTTPException(status_code=403, detail="Usuário deve estar associado a um departamento")
-    
+
     departamento_nome = current_user.departamento.nome.upper()
-    
-    # Verificar se tem permissão de gerenciar almoxarifado (acesso total)
-    user_permissions = [p.nome for funcao in current_user.funcoes for p in funcao.permissoes]
-    if "almoxarifado.gerenciar" in user_permissions:
-        return True
-    
+
     # Serviços Gerais tem acesso APENAS a material de limpeza
     if "SERVIÇOS GERAIS" in departamento_nome or "SERVICOS GERAIS" in departamento_nome:
         # Se não especificou categoria ou é MATERIAL_LIMPEZA, permite acesso
@@ -971,15 +999,15 @@ def verificar_acesso_almoxarifado(current_user: models.Usuario, categoria: str =
         if categoria == "MATERIAL_EXPEDIENTE":
             raise HTTPException(status_code=403, detail="Este departamento só tem acesso a materiais de limpeza.")
         return True
-    
+
     # Outros departamentos (usuários comuns) têm acesso APENAS a materiais de expediente
     if categoria is None or categoria == "MATERIAL_EXPEDIENTE":
         return True
-    
+
     # Se especificou MATERIAL_LIMPEZA para usuários comuns, nega acesso
     if categoria == "MATERIAL_LIMPEZA":
         raise HTTPException(status_code=403, detail="Este departamento só tem acesso a materiais de expediente.")
-    
+
     return True
 
 # Rotas do Almoxarifado
@@ -1100,13 +1128,20 @@ def conceder_acesso(pessoa_id: int, acesso_data: schemas.ConcederAcessoRequest, 
     existing_user = db.query(models.Usuario).filter(models.Usuario.email == pessoa.email).first()
     if existing_user:
         raise HTTPException(status_code=400, detail="Já existe um usuário com este email")
+
+    # Validar se o departamento associado à pessoa existe (se houver)
+    if pessoa.departamento_id is not None:
+        dep_exists = db.query(models.Departamento.id).filter(models.Departamento.id == pessoa.departamento_id).first()
+        if not dep_exists:
+            raise HTTPException(status_code=400, detail="Departamento associado à pessoa não encontrado")
     
-    # Verificar se todas as funções existem e estão ativas
+    # Verificar se todas as funções existem e estão ativas (deduplicando IDs)
+    funcao_ids = list(set(acesso_data.funcao_ids))
     funcoes = db.query(models.Funcao).filter(
-        models.Funcao.id.in_(acesso_data.funcao_ids),
+        models.Funcao.id.in_(funcao_ids),
         models.Funcao.ativo == True
     ).all()
-    if len(funcoes) != len(acesso_data.funcao_ids):
+    if len(funcoes) != len(funcao_ids):
         raise HTTPException(status_code=400, detail="Uma ou mais funções não foram encontradas ou estão inativas")
     
     try:
@@ -1116,6 +1151,7 @@ def conceder_acesso(pessoa_id: int, acesso_data: schemas.ConcederAcessoRequest, 
             nome=pessoa.nome,
             email=pessoa.email,
             senha=hashed_password,
+            tipo="usuario",
             departamento_id=pessoa.departamento_id,
             pessoa_id=pessoa.id,
             ativo=True
@@ -1125,16 +1161,25 @@ def conceder_acesso(pessoa_id: int, acesso_data: schemas.ConcederAcessoRequest, 
         db.commit()
         
         # Adicionar funções ao usuário
-        for funcao_id in acesso_data.funcao_ids:
+        for funcao_id in funcao_ids:
             usuario_funcao = models.UsuarioFuncao(usuario_id=db_usuario.id, funcao_id=funcao_id)
             db.add(usuario_funcao)
         
         db.commit()
         db.refresh(db_usuario)
         return db_usuario
-    except IntegrityError:
+    except IntegrityError as e:
         db.rollback()
-        raise HTTPException(status_code=400, detail="Erro ao conceder acesso")
+        logging.getLogger(__name__).error(f"IntegrityError ao conceder acesso para pessoa_id={pessoa_id}: {e}")
+        err_str = str(getattr(e, "orig", e)).lower()
+        msg = "Erro ao conceder acesso"
+        if "unique" in err_str and "usuarios" in err_str and "email" in err_str:
+            msg = "Já existe um usuário com este email"
+        elif "foreign key" in err_str and "departamento" in err_str:
+            msg = "Departamento associado à pessoa não existe"
+        elif "usuario_funcoes" in err_str and ("foreign key" in err_str or "unique" in err_str):
+            msg = "Erro ao atribuir funções ao usuário"
+        raise HTTPException(status_code=400, detail=msg)
 
 # ===== ENDPOINTS DE INVENTÁRIO - MARCAS =====
 
@@ -1150,7 +1195,7 @@ def list_marcas(
     return query.order_by(models.Marca.nome).all()
 
 @app.get("/api/marcas/{marca_id}", response_model=schemas.MarcaOut)
-def get_marca(marca_id: int, db: Session = Depends(get_db)):
+def get_marca(marca_id: int, current_user: models.Usuario = Depends(get_current_user), db: Session = Depends(get_db)):
     obj = db.query(models.Marca).filter(models.Marca.id == marca_id).first()
     if not obj:
         raise HTTPException(status_code=404, detail="Marca não encontrada")
@@ -1159,7 +1204,7 @@ def get_marca(marca_id: int, db: Session = Depends(get_db)):
 @app.post("/api/marcas", response_model=schemas.MarcaOut, status_code=201)
 def create_marca(
     payload: schemas.MarcaCreate,
-    current_user: models.Usuario = Depends(get_current_user),
+    current_user: models.Usuario = Depends(has_permission("equipamentos.criar")),
     db: Session = Depends(get_db)
 ):
     try:
@@ -1179,7 +1224,7 @@ def create_marca(
 def update_marca(
     marca_id: int,
     payload: schemas.MarcaUpdate,
-    current_user: models.Usuario = Depends(get_current_user),
+    current_user: models.Usuario = Depends(has_permission("equipamentos.editar")),
     db: Session = Depends(get_db)
 ):
     obj = db.query(models.Marca).filter(models.Marca.id == marca_id).first()
@@ -1198,7 +1243,7 @@ def update_marca(
 @app.delete("/api/marcas/{marca_id}", status_code=204)
 def delete_marca(
     marca_id: int,
-    current_user: models.Usuario = Depends(get_current_user),
+    current_user: models.Usuario = Depends(has_permission("equipamentos.excluir")),
     db: Session = Depends(get_db)
 ):
     obj = db.query(models.Marca).filter(models.Marca.id == marca_id).first()
@@ -1242,7 +1287,7 @@ def get_modelo(modelo_id: int, db: Session = Depends(get_db)):
 @app.post("/api/modelos", response_model=schemas.ModeloOut, status_code=201)
 def create_modelo(
     payload: schemas.ModeloCreate,
-    current_user: models.Usuario = Depends(get_current_user),
+    current_user: models.Usuario = Depends(has_permission("equipamentos.criar")),
     db: Session = Depends(get_db)
 ):
     # Verificar se a marca existe
@@ -1264,7 +1309,7 @@ def create_modelo(
 def update_modelo(
     modelo_id: int,
     payload: schemas.ModeloUpdate,
-    current_user: models.Usuario = Depends(get_current_user),
+    current_user: models.Usuario = Depends(has_permission("equipamentos.editar")),
     db: Session = Depends(get_db)
 ):
     obj = db.query(models.Modelo).filter(models.Modelo.id == modelo_id).first()
@@ -1289,7 +1334,7 @@ def update_modelo(
 @app.delete("/api/modelos/{modelo_id}", status_code=204)
 def delete_modelo(
     modelo_id: int,
-    current_user: models.Usuario = Depends(get_current_user),
+    current_user: models.Usuario = Depends(has_permission("equipamentos.excluir")),
     db: Session = Depends(get_db)
 ):
     obj = db.query(models.Modelo).filter(models.Modelo.id == modelo_id).first()
@@ -1440,7 +1485,7 @@ def list_equipamentos(
         raise HTTPException(status_code=500, detail="Erro interno ao buscar equipamentos")
 
 @app.get("/api/equipamentos/{equipamento_id}")
-def get_equipamento(equipamento_id: int, db: Session = Depends(get_db)):
+def get_equipamento(equipamento_id: int, current_user: models.Usuario = Depends(get_current_user), db: Session = Depends(get_db)):
     obj = db.query(models.Equipamento).filter(models.Equipamento.id == equipamento_id).first()
     if not obj:
         raise HTTPException(status_code=404, detail="Equipamento não encontrado")
@@ -1470,7 +1515,7 @@ def get_equipamento(equipamento_id: int, db: Session = Depends(get_db)):
 @app.post("/api/equipamentos", status_code=201)
 def create_equipamento(
     payload: schemas.EquipamentoCreate,
-    current_user: models.Usuario = Depends(get_current_user),
+    current_user: models.Usuario = Depends(has_permission("equipamentos.criar")),
     db: Session = Depends(get_db)
 ):
     try:
@@ -1507,7 +1552,7 @@ def create_equipamento(
 def update_equipamento(
     equipamento_id: int,
     payload: schemas.EquipamentoUpdate,
-    current_user: models.Usuario = Depends(get_current_user),
+    current_user: models.Usuario = Depends(has_permission("equipamentos.editar")),
     db: Session = Depends(get_db)
 ):
     obj = db.query(models.Equipamento).filter(models.Equipamento.id == equipamento_id).first()
@@ -1534,7 +1579,7 @@ def update_equipamento(
 @app.delete("/api/equipamentos/{equipamento_id}", status_code=204)
 def delete_equipamento(
     equipamento_id: int,
-    current_user: models.Usuario = Depends(get_current_user),
+    current_user: models.Usuario = Depends(has_permission("equipamentos.excluir")),
     db: Session = Depends(get_db)
 ):
     obj = db.query(models.Equipamento).filter(models.Equipamento.id == equipamento_id).first()
@@ -1568,7 +1613,7 @@ def list_suprimentos(
     return query.order_by(models.Suprimento.nome).all()
 
 @app.get("/api/suprimentos/{suprimento_id}", response_model=schemas.SuprimentoOut)
-def get_suprimento(suprimento_id: int, db: Session = Depends(get_db)):
+def get_suprimento(suprimento_id: int, current_user: models.Usuario = Depends(get_current_user), db: Session = Depends(get_db)):
     obj = db.query(models.Suprimento).filter(models.Suprimento.id == suprimento_id).first()
     if not obj:
         raise HTTPException(status_code=404, detail="Suprimento não encontrado")
@@ -1577,7 +1622,7 @@ def get_suprimento(suprimento_id: int, db: Session = Depends(get_db)):
 @app.post("/api/suprimentos", response_model=schemas.SuprimentoOut, status_code=201)
 def create_suprimento(
     payload: schemas.SuprimentoCreate,
-    current_user: models.Usuario = Depends(get_current_user),
+    current_user: models.Usuario = Depends(has_permission("almoxarifado.criar")),
     db: Session = Depends(get_db)
 ):
     try:
@@ -1600,7 +1645,7 @@ def create_suprimento(
 def update_suprimento(
     suprimento_id: int,
     payload: schemas.SuprimentoUpdate,
-    current_user: models.Usuario = Depends(get_current_user),
+    current_user: models.Usuario = Depends(has_permission("almoxarifado.editar")),
     db: Session = Depends(get_db)
 ):
     obj = db.query(models.Suprimento).filter(models.Suprimento.id == suprimento_id).first()
@@ -1619,7 +1664,7 @@ def update_suprimento(
 @app.delete("/api/suprimentos/{suprimento_id}", status_code=204)
 def delete_suprimento(
     suprimento_id: int,
-    current_user: models.Usuario = Depends(get_current_user),
+    current_user: models.Usuario = Depends(has_permission("almoxarifado.excluir")),
     db: Session = Depends(get_db)
 ):
     obj = db.query(models.Suprimento).filter(models.Suprimento.id == suprimento_id).first()
@@ -1638,7 +1683,7 @@ def delete_suprimento(
 def create_movimentacao_suprimento(
     suprimento_id: int,
     payload: schemas.MovimentacaoSuprimentoCreate,
-    current_user: models.Usuario = Depends(get_current_user),
+    current_user: models.Usuario = Depends(has_permission("almoxarifado.editar")),
     db: Session = Depends(get_db)
 ):
     # Verificar se o suprimento existe
@@ -1698,7 +1743,7 @@ def list_movimentacoes_suprimento(
 def create_manutencao_equipamento(
     equipamento_id: int,
     payload: schemas.ManutencaoEquipamentoCreate,
-    current_user: models.Usuario = Depends(get_current_user),
+    current_user: models.Usuario = Depends(has_permission("equipamentos.editar")),
     db: Session = Depends(get_db)
 ):
     # Verificar se o equipamento existe
@@ -1873,10 +1918,10 @@ def get_material_almoxarifado(
 @app.post("/api/almoxarifado/materiais", response_model=schemas.MaterialAlmoxarifadoOut, status_code=201)
 def create_material_almoxarifado(
     payload: schemas.MaterialAlmoxarifadoCreate,
-    current_user: models.Usuario = Depends(get_current_user),
+    current_user: models.Usuario = Depends(has_permission("almoxarifado.criar")),
     db: Session = Depends(get_db)
 ):
-    verificar_acesso_almoxarifado(current_user, payload.categoria)
+    verificar_acesso_almoxarifado(current_user, payload.categoria, acao="criar")
     
     # Verificar se código interno já existe
     if payload.codigo_interno:
@@ -1911,14 +1956,14 @@ def create_material_almoxarifado(
 def update_material_almoxarifado(
     material_id: int,
     payload: schemas.MaterialAlmoxarifadoUpdate,
-    current_user: models.Usuario = Depends(get_current_user),
+    current_user: models.Usuario = Depends(has_permission("almoxarifado.editar")),
     db: Session = Depends(get_db)
 ):
     material = db.query(models.MaterialAlmoxarifado).filter(models.MaterialAlmoxarifado.id == material_id).first()
     if not material:
         raise HTTPException(status_code=404, detail="Material não encontrado")
     
-    verificar_acesso_almoxarifado(current_user, material.categoria)
+    verificar_acesso_almoxarifado(current_user, material.categoria, acao="editar")
     
     # Verificar código interno único
     if payload.codigo_interno and payload.codigo_interno != material.codigo_interno:
@@ -1939,14 +1984,14 @@ def update_material_almoxarifado(
 @app.delete("/api/almoxarifado/materiais/{material_id}")
 def delete_material_almoxarifado(
     material_id: int,
-    current_user: models.Usuario = Depends(get_current_user),
+    current_user: models.Usuario = Depends(has_permission("almoxarifado.excluir")),
     db: Session = Depends(get_db)
 ):
     material = db.query(models.MaterialAlmoxarifado).filter(models.MaterialAlmoxarifado.id == material_id).first()
     if not material:
         raise HTTPException(status_code=404, detail="Material não encontrado")
     
-    verificar_acesso_almoxarifado(current_user, material.categoria)
+    verificar_acesso_almoxarifado(current_user, material.categoria, acao="excluir")
     
     # Verificar se há movimentações
     movimentacoes = db.query(models.MovimentacaoAlmoxarifado).filter(
@@ -1967,7 +2012,7 @@ def delete_material_almoxarifado(
 @app.post("/api/almoxarifado/movimentacoes", response_model=schemas.MovimentacaoAlmoxarifadoOut, status_code=201)
 def create_movimentacao_almoxarifado(
     payload: schemas.MovimentacaoAlmoxarifadoCreate,
-    current_user: models.Usuario = Depends(get_current_user),
+    current_user: models.Usuario = Depends(has_permission("almoxarifado.editar")),
     db: Session = Depends(get_db)
 ):
     material = db.query(models.MaterialAlmoxarifado).filter(
@@ -1976,7 +2021,7 @@ def create_movimentacao_almoxarifado(
     if not material:
         raise HTTPException(status_code=404, detail="Material não encontrado")
     
-    verificar_acesso_almoxarifado(current_user, material.categoria)
+    verificar_acesso_almoxarifado(current_user, material.categoria, acao="movimentar")
     
     quantidade_anterior = material.quantidade_atual
     
@@ -2137,6 +2182,61 @@ def list_requisicoes(
     
     return query.order_by(models.Requisicao.criadoEm.desc()).limit(limit).all()
 
+@app.get("/api/requisicoes/material", response_model=List[schemas.RequisicaoOut])
+def list_requisicoes_material(
+    status: Optional[str] = None,
+    departamento_id: Optional[int] = None,
+    limit: int = 100,
+    current_user: models.Usuario = Depends(has_permission("requisicoes.visualizar")),
+    db: Session = Depends(get_db)
+):
+    """Listar requisições de material de expediente/limpeza"""
+    query = db.query(models.Requisicao).filter(
+        models.Requisicao.tipo == models.TipoRequisicaoEnum.MATERIAL_EXPEDIENTE_LIMPEZA
+    )
+    
+    if status:
+        query = query.filter(models.Requisicao.status == status)
+    
+    if departamento_id:
+        query = query.filter(models.Requisicao.departamento_id == departamento_id)
+    
+    # Verificar permissões - usuários comuns só veem suas próprias requisições
+    user_permissions = [p.nome for funcao in current_user.funcoes for p in funcao.permissoes]
+    if "requisicoes.gerenciar" not in user_permissions:
+        query = query.filter(models.Requisicao.solicitante_id == current_user.id)
+    
+    requisicoes = query.order_by(models.Requisicao.criadoEm.desc()).limit(limit).all()
+    return requisicoes
+
+@app.get("/api/requisicoes/compras", response_model=List[schemas.RequisicaoOut])
+def list_requisicoes_compras(
+    status: Optional[str] = None,
+    departamento_id: Optional[int] = None,
+    limit: int = 100,
+    current_user: models.Usuario = Depends(has_permission("requisicoes_compras.visualizar")),
+    db: Session = Depends(get_db)
+):
+    """Listar requisições de compras"""
+    query = db.query(models.Requisicao).filter(
+        models.Requisicao.tipo == models.TipoRequisicaoEnum.COMPRAS
+    )
+    
+    if status:
+        query = query.filter(models.Requisicao.status == status)
+    
+    if departamento_id:
+        query = query.filter(models.Requisicao.departamento_id == departamento_id)
+    
+    # Verificar permissões - apenas usuários com permissão específica podem ver requisições de compras
+    user_permissions = [p.nome for funcao in current_user.funcoes for p in funcao.permissoes]
+    if "requisicoes_compras.receber" not in user_permissions and "requisicoes_compras.gerenciar" not in user_permissions:
+        # Usuários comuns só veem suas próprias requisições de compras
+        query = query.filter(models.Requisicao.solicitante_id == current_user.id)
+    
+    requisicoes = query.order_by(models.Requisicao.criadoEm.desc()).limit(limit).all()
+    return requisicoes
+
 @app.get("/api/requisicoes/{requisicao_id}", response_model=schemas.RequisicaoOut)
 def get_requisicao(
     requisicao_id: int,
@@ -2225,11 +2325,10 @@ def aprovar_requisicao(
 def rejeitar_requisicao(
     requisicao_id: int,
     motivo_rejeicao: str,
-    current_user: models.Usuario = Depends(get_current_user),
+    current_user: models.Usuario = Depends(has_permission("requisicoes.gerenciar")),
     db: Session = Depends(get_db)
 ):
     # Verificar se tem permissão para rejeitar
-    verificar_acesso_almoxarifado(current_user)
     
     requisicao = db.query(models.Requisicao).filter(
         models.Requisicao.id == requisicao_id
@@ -2255,11 +2354,10 @@ def rejeitar_requisicao(
 @app.put("/api/requisicoes/{requisicao_id}/atender", response_model=schemas.RequisicaoOut)
 def atender_requisicao(
     requisicao_id: int,
-    current_user: models.Usuario = Depends(get_current_user),
+    current_user: models.Usuario = Depends(has_permission("requisicoes.gerenciar")),
     db: Session = Depends(get_db)
 ):
     # Verificar se tem permissão para atender
-    verificar_acesso_almoxarifado(current_user)
     
     requisicao = db.query(models.Requisicao).filter(
         models.Requisicao.id == requisicao_id
@@ -2335,6 +2433,90 @@ def cancelar_requisicao(
     requisicao.status = models.StatusRequisicaoEnum.CANCELADA
     requisicao.atualizadoEm = datetime.utcnow()
     
+    db.commit()
+    db.refresh(requisicao)
+    
+    return requisicao
+
+# ===== ENDPOINTS ESPECÍFICOS PARA TIPOS DE REQUISIÇÕES =====
+
+@app.post("/api/requisicoes/material", response_model=schemas.RequisicaoOut, status_code=201)
+def create_requisicao_material(
+    payload: schemas.RequisicaoMaterialCreate,
+    current_user: models.Usuario = Depends(has_permission("requisicoes.criar")),
+    db: Session = Depends(get_db)
+):
+    """Criar requisição de material de expediente/limpeza"""
+    # Verificar se o departamento existe
+    departamento = db.query(models.Departamento).filter(
+        models.Departamento.id == payload.departamento_id
+    ).first()
+    if not departamento:
+        raise HTTPException(status_code=404, detail="Departamento não encontrado")
+    
+    # Verificar se todos os materiais existem e estão ativos
+    for item in payload.itens:
+        material = db.query(models.MaterialAlmoxarifado).filter(
+            models.MaterialAlmoxarifado.id == item.material_id,
+            models.MaterialAlmoxarifado.ativo == True
+        ).first()
+        if not material:
+            raise HTTPException(status_code=404, detail=f"Material com ID {item.material_id} não encontrado")
+    
+    # Criar requisição
+    requisicao = models.Requisicao(
+        solicitante_id=current_user.id,
+        departamento_id=payload.departamento_id,
+        tipo=models.TipoRequisicaoEnum.MATERIAL_EXPEDIENTE_LIMPEZA,
+        justificativa=payload.justificativa,
+        status=models.StatusRequisicaoEnum.PENDENTE
+    )
+    
+    db.add(requisicao)
+    db.flush()  # Para obter o ID da requisição
+    
+    # Criar itens da requisição
+    for item_data in payload.itens:
+        item = models.RequisicaoItem(
+            requisicao_id=requisicao.id,
+            material_id=item_data.material_id,
+            quantidade_solicitada=item_data.quantidade_solicitada
+        )
+        db.add(item)
+    
+    db.commit()
+    db.refresh(requisicao)
+    
+    return requisicao
+
+@app.post("/api/requisicoes/compras", response_model=schemas.RequisicaoOut, status_code=201)
+def create_requisicao_compras(
+    payload: schemas.RequisicaoComprasCreate,
+    current_user: models.Usuario = Depends(has_permission("requisicoes_compras.criar")),
+    db: Session = Depends(get_db)
+):
+    """Criar requisição de compras"""
+    # Verificar se o departamento existe
+    departamento = db.query(models.Departamento).filter(
+        models.Departamento.id == payload.departamento_id
+    ).first()
+    if not departamento:
+        raise HTTPException(status_code=404, detail="Departamento não encontrado")
+    
+    # Criar requisição de compras
+    requisicao = models.Requisicao(
+        solicitante_id=current_user.id,
+        departamento_id=payload.departamento_id,
+        tipo=models.TipoRequisicaoEnum.COMPRAS,
+        justificativa=payload.justificativa,
+        descricao_materiais=payload.descricao_materiais,
+        justificativa_compra=payload.justificativa_compra,
+        valor_estimado=payload.valor_estimado,
+        urgencia=payload.urgencia,
+        status=models.StatusRequisicaoEnum.PENDENTE
+    )
+    
+    db.add(requisicao)
     db.commit()
     db.refresh(requisicao)
     

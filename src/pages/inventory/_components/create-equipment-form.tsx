@@ -20,7 +20,8 @@ import {
 } from "@/components/ui/dialog";
 import { Plus } from "lucide-react";
 import { useCreateEquipment } from "@/hooks/use-equipments"; // Importado o hook correto
-import { useUserActions } from "@/actions/user-actions";
+// Remover useUserActions mock e usar hook real de usuários
+import { useUsuarios } from "@/hooks/use-usuarios";
 import { useMarcas } from "@/hooks/use-marcas";
 import { useModelos } from "@/hooks/use-modelos";
 import type { EquipmentCreate } from "@/lib/api";
@@ -37,7 +38,8 @@ export function CreateEquipmentForm({
   const [open, setOpen] = useState(false);
   // Usa o hook de mutação do React Query
   const createEquipmentMutation = useCreateEquipment();
-  const { users } = useUserActions();
+  // Buscar usuários reais do backend
+  const { data: usuarios = [] } = useUsuarios();
   const { data: marcas = [] } = useMarcas(true);
   const { data: modelos = [] } = useModelos(undefined, true);
 
@@ -48,7 +50,7 @@ export function CreateEquipmentForm({
     modelo_id: "",
     codigo_patrimonio: "",
     serialNumber: "",
-    user: "",
+    user: "", // manter campo para compatibilidade com UI, mas valor exibido virá do id selecionado
     userId: "",
     location: "",
     purchaseDate: "",
@@ -272,13 +274,21 @@ export function CreateEquipmentForm({
             <div>
               <Label htmlFor="user">Usuário</Label>
               <Select
-                value={formData.user}
+                value={formData.userId}
                 onValueChange={(value) => {
-                  const selectedUser = users.find((u) => u.name === value);
+                  if (value === "none") {
+                    setFormData((prev) => ({
+                      ...prev,
+                      user: "",
+                      userId: "",
+                    }));
+                    return;
+                  }
+                  const selectedUser = usuarios.find((u) => u.id.toString() === value);
                   setFormData((prev) => ({
                     ...prev,
-                    user: value,
-                    userId: selectedUser?.id || "",
+                    user: selectedUser?.nome || "",
+                    userId: value,
                   }));
                 }}
               >
@@ -286,10 +296,10 @@ export function CreateEquipmentForm({
                   <SelectValue placeholder="Selecione um usuário" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="Compartilhado">Compartilhado</SelectItem>
-                  {users.map((user) => (
-                    <SelectItem key={user.id} value={user.name}>
-                      {user.name}
+                  <SelectItem value="none">Sem responsável</SelectItem>
+                  {usuarios.map((user) => (
+                    <SelectItem key={user.id} value={user.id.toString()}>
+                      {user.nome}
                     </SelectItem>
                   ))}
                 </SelectContent>

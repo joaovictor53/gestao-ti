@@ -5,7 +5,7 @@ import { Loader2 } from 'lucide-react'
 
 interface AccessControlRouteProps {
   children: React.ReactNode
-  accessType: 'dashboard' | 'inventory' | 'users' | 'warehouse' | 'knowledge'
+  accessType: 'dashboard' | 'inventory' | 'users' | 'warehouse' | 'knowledge' | 'people' | 'requisitions'
   redirectTo?: string
 }
 
@@ -21,6 +21,8 @@ const AccessControlRoute: React.FC<AccessControlRouteProps> = ({
     canAccessInventory,
     canAccessUsers,
     canAccessWarehouse,
+    canAccessPeople,
+    canAccessRequisitions,
     user
   } = useAuth()
 
@@ -56,7 +58,11 @@ const AccessControlRoute: React.FC<AccessControlRouteProps> = ({
       break
     case 'users':
       hasAccess = canAccessUsers()
-      errorMessage = "Apenas administradores e técnicos podem gerenciar usuários."
+      errorMessage = "Você não tem permissão para gerenciar usuários."
+      break
+    case 'people':
+      hasAccess = canAccessPeople()
+      errorMessage = "Você não tem permissão para gerenciar pessoas."
       break
     case 'warehouse':
       hasAccess = canAccessWarehouse()
@@ -65,6 +71,10 @@ const AccessControlRoute: React.FC<AccessControlRouteProps> = ({
     case 'knowledge':
       hasAccess = true // Base de conhecimento disponível para todos os usuários autenticados
       errorMessage = "Você precisa estar logado para acessar a base de conhecimento."
+      break
+    case 'requisitions':
+      hasAccess = canAccessRequisitions()
+      errorMessage = "Você não tem permissão para acessar requisições."
       break
     default:
       hasAccess = false
@@ -79,7 +89,7 @@ const AccessControlRoute: React.FC<AccessControlRouteProps> = ({
             {errorMessage}
           </p>
           <p className="text-sm text-muted-foreground">
-            Seu tipo de usuário: <span className="font-medium">{user?.tipo || 'usuário'}</span>
+            Entre em contato com o administrador se precisar de acesso a esta funcionalidade.
           </p>
           <div className="pt-4">
             <Navigate to={redirectTo} replace />

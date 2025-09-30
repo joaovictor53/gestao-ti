@@ -51,7 +51,7 @@ export const RequisitionDetailsModal: React.FC<RequisitionDetailsModalProps> = (
   showActions = false
 }) => {
   const { toast } = useToast();
-  const { user } = useAuth();
+  const { user, hasPermission } = useAuth();
   const [loading, setLoading] = useState(false);
   const [observacoesRejeicao, setObservacoesRejeicao] = useState('');
 
@@ -85,6 +85,13 @@ export const RequisitionDetailsModal: React.FC<RequisitionDetailsModalProps> = (
             Atendida
           </Badge>
         );
+      case 'CONCLUIDA':
+        return (
+          <Badge variant="outline" className="bg-blue-50 text-blue-700 border-blue-200">
+            <Package className="h-3 w-3 mr-1" />
+            Concluída
+          </Badge>
+        );
       case 'CANCELADA':
         return (
           <Badge variant="outline" className="bg-gray-50 text-gray-700 border-gray-200">
@@ -99,7 +106,6 @@ export const RequisitionDetailsModal: React.FC<RequisitionDetailsModalProps> = (
 
   const handleApprove = async () => {
     if (!user?.id) return;
-    
     setLoading(true);
     try {
       await almoxarifadoService.approveRequisicao(requisition.id, user.id);
@@ -107,11 +113,12 @@ export const RequisitionDetailsModal: React.FC<RequisitionDetailsModalProps> = (
         title: 'Sucesso',
         description: 'Requisição aprovada com sucesso',
       });
+      try { window.dispatchEvent(new Event('requisicoes:atualizar')); } catch {}
       onOpenChange(false);
     } catch (error) {
       toast({
         title: 'Erro',
-        description: 'Erro ao aprovar requisição',
+        description: `Erro ao aprovar requisição${error instanceof Error ? `: ${error.message}` : ''}`,
         variant: 'destructive',
       });
     } finally {
@@ -121,23 +128,23 @@ export const RequisitionDetailsModal: React.FC<RequisitionDetailsModalProps> = (
 
   const handleReject = async () => {
     if (!user?.id) return;
-    
     setLoading(true);
     try {
       await almoxarifadoService.rejectRequisicao(
-        requisition.id, 
-        user.id, 
+        requisition.id,
+        user.id,
         observacoesRejeicao.trim() || undefined
       );
       toast({
         title: 'Sucesso',
         description: 'Requisição rejeitada',
       });
+      try { window.dispatchEvent(new Event('requisicoes:atualizar')); } catch {}
       onOpenChange(false);
     } catch (error) {
       toast({
         title: 'Erro',
-        description: 'Erro ao rejeitar requisição',
+        description: `Erro ao rejeitar requisição${error instanceof Error ? `: ${error.message}` : ''}`,
         variant: 'destructive',
       });
     } finally {
@@ -147,7 +154,6 @@ export const RequisitionDetailsModal: React.FC<RequisitionDetailsModalProps> = (
 
   const handleFulfill = async () => {
     if (!user?.id) return;
-    
     setLoading(true);
     try {
       await almoxarifadoService.fulfillRequisicao(requisition.id, user.id);
@@ -155,11 +161,12 @@ export const RequisitionDetailsModal: React.FC<RequisitionDetailsModalProps> = (
         title: 'Sucesso',
         description: 'Requisição atendida com sucesso',
       });
+      try { window.dispatchEvent(new Event('requisicoes:atualizar')); } catch {}
       onOpenChange(false);
     } catch (error) {
       toast({
         title: 'Erro',
-        description: 'Erro ao atender requisição',
+        description: `Erro ao atender requisição${error instanceof Error ? `: ${error.message}` : ''}`,
         variant: 'destructive',
       });
     } finally {
@@ -169,7 +176,6 @@ export const RequisitionDetailsModal: React.FC<RequisitionDetailsModalProps> = (
 
   const handleCancel = async () => {
     if (!user?.id) return;
-    
     setLoading(true);
     try {
       await almoxarifadoService.cancelRequisicao(requisition.id, user.id);
@@ -177,11 +183,12 @@ export const RequisitionDetailsModal: React.FC<RequisitionDetailsModalProps> = (
         title: 'Sucesso',
         description: 'Requisição cancelada',
       });
+      try { window.dispatchEvent(new Event('requisicoes:atualizar')); } catch {}
       onOpenChange(false);
     } catch (error) {
       toast({
         title: 'Erro',
-        description: 'Erro ao cancelar requisição',
+        description: `Erro ao cancelar requisição${error instanceof Error ? `: ${error.message}` : ''}`,
         variant: 'destructive',
       });
     } finally {
@@ -189,9 +196,10 @@ export const RequisitionDetailsModal: React.FC<RequisitionDetailsModalProps> = (
     }
   };
 
-  const canApprove = showActions && requisition.status === 'PENDENTE';
-  const canFulfill = showActions && requisition.status === 'APROVADA';
-  const canCancel = requisition.status === 'PENDENTE' && requisition.usuario_id === user?.id;
+  const canApprove = showActions && requisition.status === 'PENDENTE' && hasPermission('requisicoes.aprovar');
+  const canReject = showActions && requisition.status === 'PENDENTE' && hasPermission('requisicoes.rejeitar');
+  const canFulfill = showActions && requisition.status === 'APROVADA' && hasPermission('requisicoes.atender');
+  const canCancel = requisition.status === 'PENDENTE' && (requisition.solicitante_id === user?.id || hasPermission('requisicoes.cancelar'));
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -210,7 +218,7 @@ export const RequisitionDetailsModal: React.FC<RequisitionDetailsModalProps> = (
               <Label className="text-sm font-medium text-muted-foreground">Solicitante</Label>
               <div className="flex items-center gap-2">
                 <User className="h-4 w-4 text-muted-foreground" />
-                <span>{requisition.usuario?.nome || 'N/A'}</span>
+                <span>{requisition.solicitante?.nome || 'N/A'}</span>
               </div>
             </div>
             
@@ -226,12 +234,12 @@ export const RequisitionDetailsModal: React.FC<RequisitionDetailsModalProps> = (
           </div>
 
           {/* Observações */}
-          {requisition.observacoes && (
+          {requisition.justificativa && (
             <div className="space-y-2">
-              <Label className="text-sm font-medium text-muted-foreground">Observações</Label>
+              <Label className="text-sm font-medium text-muted-foreground">Justificativa</Label>
               <div className="flex items-start gap-2 p-3 bg-muted rounded-lg">
                 <FileText className="h-4 w-4 text-muted-foreground mt-0.5" />
-                <span className="text-sm">{requisition.observacoes}</span>
+                <span className="text-sm">{requisition.justificativa}</span>
               </div>
             </div>
           )}
@@ -251,7 +259,7 @@ export const RequisitionDetailsModal: React.FC<RequisitionDetailsModalProps> = (
                       <div className="text-sm text-muted-foreground">
                         {item.material?.codigo_interno} • {item.material?.unidade_medida}
                       </div>
-                      {item.material && item.quantidade > item.material.quantidade_atual && (
+                      {item.material && item.quantidade_solicitada > item.material.quantidade_atual && (
                         <div className="flex items-center gap-1 text-red-600 text-sm mt-1">
                           <AlertTriangle className="h-4 w-4" />
                           Estoque insuficiente (disponível: {item.material.quantidade_atual})
@@ -260,7 +268,7 @@ export const RequisitionDetailsModal: React.FC<RequisitionDetailsModalProps> = (
                     </div>
                     
                     <div className="text-right">
-                      <div className="font-medium">Qtd: {item.quantidade}</div>
+                      <div className="font-medium">Qtd: {item.quantidade_solicitada}</div>
                       {item.material && (
                         <div className="text-sm text-muted-foreground">
                           Estoque: {item.material.quantidade_atual}
@@ -344,45 +352,45 @@ export const RequisitionDetailsModal: React.FC<RequisitionDetailsModalProps> = (
           </div>
 
           <div className="flex gap-2">
-            {canApprove && (
-              <>
-                <AlertDialog>
-                  <AlertDialogTrigger asChild>
-                    <Button variant="outline" disabled={loading}>
-                      <XCircle className="h-4 w-4 mr-2" />
+            {canReject && (
+              <AlertDialog>
+                <AlertDialogTrigger asChild>
+                  <Button variant="outline" disabled={loading}>
+                    <XCircle className="h-4 w-4 mr-2" />
+                    Rejeitar
+                  </Button>
+                </AlertDialogTrigger>
+                <AlertDialogContent>
+                  <AlertDialogHeader>
+                    <AlertDialogTitle>Rejeitar Requisição</AlertDialogTitle>
+                    <AlertDialogDescription>
+                      Tem certeza que deseja rejeitar esta requisição?
+                    </AlertDialogDescription>
+                  </AlertDialogHeader>
+                  <div className="space-y-2">
+                    <Label htmlFor="observacoes-rejeicao">Motivo da rejeição (opcional)</Label>
+                    <Textarea
+                      id="observacoes-rejeicao"
+                      placeholder="Descreva o motivo da rejeição..."
+                      value={observacoesRejeicao}
+                      onChange={(e) => setObservacoesRejeicao(e.target.value)}
+                    />
+                  </div>
+                  <AlertDialogFooter>
+                    <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                    <AlertDialogAction onClick={handleReject}>
                       Rejeitar
-                    </Button>
-                  </AlertDialogTrigger>
-                  <AlertDialogContent>
-                    <AlertDialogHeader>
-                      <AlertDialogTitle>Rejeitar Requisição</AlertDialogTitle>
-                      <AlertDialogDescription>
-                        Tem certeza que deseja rejeitar esta requisição?
-                      </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <div className="space-y-2">
-                      <Label htmlFor="observacoes-rejeicao">Motivo da rejeição (opcional)</Label>
-                      <Textarea
-                        id="observacoes-rejeicao"
-                        placeholder="Descreva o motivo da rejeição..."
-                        value={observacoesRejeicao}
-                        onChange={(e) => setObservacoesRejeicao(e.target.value)}
-                      />
-                    </div>
-                    <AlertDialogFooter>
-                      <AlertDialogCancel>Cancelar</AlertDialogCancel>
-                      <AlertDialogAction onClick={handleReject}>
-                        Rejeitar
-                      </AlertDialogAction>
-                    </AlertDialogFooter>
-                  </AlertDialogContent>
-                </AlertDialog>
+                    </AlertDialogAction>
+                  </AlertDialogFooter>
+                </AlertDialogContent>
+              </AlertDialog>
+            )}
 
-                <Button onClick={handleApprove} disabled={loading}>
-                  <CheckCircle className="h-4 w-4 mr-2" />
-                  Aprovar
-                </Button>
-              </>
+            {canApprove && (
+              <Button onClick={handleApprove} disabled={loading}>
+                <CheckCircle className="h-4 w-4 mr-2" />
+                Aprovar
+              </Button>
             )}
 
             {canFulfill && (

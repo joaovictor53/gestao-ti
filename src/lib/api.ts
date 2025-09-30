@@ -37,14 +37,14 @@ export interface Funcao {
 export interface FuncaoCreate {
   nome: string;
   descricao: string;
-  permissoes_ids?: number[];
+  permissao_ids: number[];
 }
 
 export interface FuncaoUpdate {
   nome?: string;
   descricao?: string;
   ativo?: boolean;
-  permissoes_ids?: number[];
+  permissao_ids?: number[];
 }
 
 // Interfaces para Autenticação
@@ -432,6 +432,44 @@ const request = async <T>(
 
   if (token) {
     headers["Authorization"] = `Bearer ${token}`;
+  }
+
+  // Confirmação global para operações de exclusão (DELETE)
+  if (
+    options?.method &&
+    typeof options.method === "string" &&
+    options.method.toUpperCase() === "DELETE" &&
+    typeof window !== "undefined"
+  ) {
+    let message = "Tem certeza que deseja excluir este item? Esta ação não poderá ser desfeita.";
+    try {
+      const hdrs = headers as Record<string, string>;
+      if (hdrs && typeof hdrs["X-Confirm-Message"] === "string" && hdrs["X-Confirm-Message"].trim().length > 0) {
+        message = hdrs["X-Confirm-Message"];
+      }
+    } catch {}
+
+    // Usar o modal personalizado se disponível, senão fallback para window.confirm
+    const { getGlobalConfirmFunction } = await import('@/contexts/ConfirmContext');
+    const globalConfirm = getGlobalConfirmFunction();
+    
+    let proceed = false;
+    if (globalConfirm) {
+      proceed = await globalConfirm({
+        title: 'Confirmar exclusão',
+        description: message,
+        confirmText: 'Excluir',
+        cancelText: 'Cancelar',
+        variant: 'destructive'
+      });
+    } else if (typeof window.confirm === "function") {
+      proceed = window.confirm(message);
+    }
+    
+    if (!proceed) {
+      // Cancelar operação de exclusão de forma explícita
+      throw new Error("Operação cancelada pelo usuário");
+    }
   }
 
   const response = await fetch(url, {
@@ -951,9 +989,10 @@ export const updateFuncao = async (
   });
 };
 
-export const deleteFuncao = async (id: number): Promise<void> => {
+export const deleteFuncao = async (id: number, confirmMessage?: string): Promise<void> => {
   return request<void>(`/api/funcoes/${id}`, {
     method: "DELETE",
+    headers: confirmMessage ? { "X-Confirm-Message": confirmMessage } : undefined,
   });
 };
 
@@ -970,8 +1009,9 @@ export const api = {
       method: "PUT",
       body: data ? JSON.stringify(data) : undefined,
     }),
-  delete: <T>(url: string) =>
+  delete: <T>(url: string, options?: { headers?: Record<string, string> }) =>
     request<T>(url, {
       method: "DELETE",
+      headers: options?.headers,
     }),
 };

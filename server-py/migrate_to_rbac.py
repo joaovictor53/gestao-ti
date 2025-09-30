@@ -33,6 +33,7 @@ def create_permissions(db):
         {"nome": "chamados.visualizar_todos", "descricao": "Visualizar todos os chamados", "categoria": "chamados"},
         {"nome": "chamados.criar", "descricao": "Criar chamados", "categoria": "chamados"},
         {"nome": "chamados.editar_todos", "descricao": "Editar todos os chamados", "categoria": "chamados"},
+        {"nome": "chamados.excluir", "descricao": "Excluir chamados", "categoria": "chamados"},
         {"nome": "chamados.gerenciar_status", "descricao": "Gerenciar status dos chamados", "categoria": "chamados"},
         {"nome": "chamados.atribuir", "descricao": "Atribuir chamados", "categoria": "chamados"},
         
@@ -112,7 +113,7 @@ def create_roles(db, permissions):
             "descricao": "Técnico de TI com acesso a chamados e inventário",
             "permissions": [
                 "chamados.visualizar_todos", "chamados.criar", "chamados.editar_todos", 
-                "chamados.gerenciar_status", "chamados.atribuir",
+                "chamados.excluir", "chamados.gerenciar_status", "chamados.atribuir",
                 "inventario.visualizar", "inventario.criar", "inventario.editar", 
                 "inventario.manutencao",
                 "notificacoes.visualizar", "notificacoes.criar",

@@ -202,7 +202,7 @@ class InventoryService {
     try {
       const response = await fetch(`${API_BASE_URL}/api/equipamentos/${id}`, {
         method: 'DELETE',
-        headers: this.getAuthHeaders()
+        headers: { ...this.getAuthHeaders(), 'X-Confirm-Message': 'Confirmar exclusão do equipamento? Esta ação é irreversível.' }
       });
       
       if (!response.ok) {
@@ -304,7 +304,7 @@ class InventoryService {
       const numericId = typeof id === 'string' ? Number(id) : id
       const response = await fetch(`${API_BASE_URL}/api/suprimentos/${numericId}`, {
         method: 'DELETE',
-        headers: this.getAuthHeaders()
+        headers: { ...this.getAuthHeaders(), 'X-Confirm-Message': 'Confirmar exclusão do suprimento? Esta ação é irreversível.' }
       });
       
       if (!response.ok) {

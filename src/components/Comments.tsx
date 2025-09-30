@@ -70,9 +70,7 @@ const Comments: React.FC<CommentsProps> = ({ chamadoId }) => {
   }
 
   const handleDeleteComment = (commentId: number) => {
-    if (window.confirm('Tem certeza que deseja excluir este comentário?')) {
-      deleteComentario.mutate(commentId)
-    }
+    deleteComentario.mutate(commentId)
   }
 
   const handleCancelEdit = () => {

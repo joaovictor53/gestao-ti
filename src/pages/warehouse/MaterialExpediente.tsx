@@ -140,6 +140,10 @@ const MaterialExpediente = () => {
     try {
       await api.post("/api/almoxarifado/materiais", {
         ...formData,
+        unidade_medida: formData.unidade_medida?.trim(),
+        descricao: formData.descricao?.trim() || null,
+        valor_unitario: formData.valor_unitario?.trim() ? formData.valor_unitario.trim() : null,
+        codigo_interno: formData.codigo_interno?.trim() ? formData.codigo_interno.trim() : null,
         data_validade: formData.data_validade || null,
         categoria: "MATERIAL_EXPEDIENTE",
       });
@@ -166,7 +170,12 @@ const MaterialExpediente = () => {
     try {
       await api.put(`/api/almoxarifado/materiais/${selectedMaterialForEdit.id}`, {
         ...formData,
+        unidade_medida: formData.unidade_medida?.trim(),
+        descricao: formData.descricao?.trim() || null,
+        valor_unitario: formData.valor_unitario?.trim() ? formData.valor_unitario.trim() : null,
+        codigo_interno: formData.codigo_interno?.trim() ? formData.codigo_interno.trim() : null,
         data_validade: formData.data_validade || null,
+        categoria: "MATERIAL_EXPEDIENTE",
       });
       toast({
         title: "Sucesso",
@@ -210,23 +219,18 @@ const MaterialExpediente = () => {
   };
 
   const handleDeleteMaterial = async (material: Material) => {
-    if (!confirm("Tem certeza que deseja remover este material?")) return;
-
-    try {
-      await api.delete(`/api/almoxarifado/materiais/${material.id}`);
-      toast({
-        title: "Sucesso",
-        description: "Material removido com sucesso",
-      });
-      loadMaterials();
-    } catch (error: any) {
-      toast({
-        title: "Erro",
-        description: error.response?.data?.detail || "Erro ao remover material",
-        variant: "destructive",
-      });
-    }
-  };
+     try {
+      await api.delete(`/api/almoxarifado/materiais/${material.id}`, { headers: { 'X-Confirm-Message': 'Tem certeza que deseja remover este material? Esta ação não poderá ser desfeita.' } });
+       toast({ title: "Sucesso", description: "Material removido com sucesso" });
+       loadMaterials();
+     } catch (error: any) {
+       toast({
+         title: "Erro",
+         description: error.response?.data?.detail || "Erro ao remover material",
+         variant: "destructive",
+       });
+     }
+   };
 
   const resetForm = () => {
     setFormData({

@@ -44,7 +44,7 @@ const allItems = [
     title: "Requisições",
     url: "/requisitions",
     icon: ClipboardList,
-    permission: "chamados.visualizar_proprios" as const,
+    permission: "requisicoes.visualizar" as const,
   },
   {
     title: "Inventário TI",

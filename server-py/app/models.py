@@ -105,6 +105,7 @@ class Usuario(Base):
     id = Column(Integer, primary_key=True, index=True)
     nome = Column(String(100), nullable=False)
     email = Column(String(255), nullable=False, unique=True, index=True)
+    tipo = Column(String(50), nullable=False, default="usuario")
     senha = Column(String(255), nullable=False)  # Campo para senha hash
     ativo = Column(Boolean, default=True)
     departamento_id = Column(Integer, ForeignKey("departamentos.id"), nullable=True)
@@ -205,6 +206,10 @@ class StatusRequisicaoEnum(str, enum.Enum):
     CONCLUIDA = "CONCLUIDA"
     CANCELADA = "CANCELADA"
 
+class TipoRequisicaoEnum(str, enum.Enum):
+    MATERIAL_EXPEDIENTE_LIMPEZA = "MATERIAL_EXPEDIENTE_LIMPEZA"
+    COMPRAS = "COMPRAS"
+
 # Modelos do Almoxarifado
 class MaterialAlmoxarifado(Base):
     __tablename__ = "materiais_almoxarifado"
@@ -251,9 +256,15 @@ class Requisicao(Base):
     solicitante_id = Column(Integer, ForeignKey("usuarios.id"), nullable=False)
     aprovador_id = Column(Integer, ForeignKey("usuarios.id"), nullable=True)
     departamento_id = Column(Integer, ForeignKey("departamentos.id"), nullable=False)
+    tipo = Column(Enum(TipoRequisicaoEnum), nullable=False, default=TipoRequisicaoEnum.MATERIAL_EXPEDIENTE_LIMPEZA)
     status = Column(Enum(StatusRequisicaoEnum), nullable=False, default=StatusRequisicaoEnum.PENDENTE)
     justificativa = Column(Text, nullable=True)
     motivo_rejeicao = Column(Text, nullable=True)
+    # Campos específicos para requisições de compras
+    descricao_materiais = Column(Text, nullable=True)
+    justificativa_compra = Column(Text, nullable=True)
+    valor_estimado = Column(String(20), nullable=True)
+    urgencia = Column(String(20), nullable=True, default="NORMAL")
     criadoEm = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
     atualizadoEm = Column(DateTime(timezone=True), onupdate=func.now(), server_default=func.now())
     

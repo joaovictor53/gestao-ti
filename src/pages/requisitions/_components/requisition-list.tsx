@@ -21,7 +21,7 @@ import { RequisitionDetailsModal } from './requisition-details-modal';
 import type { Requisicao } from '@/services/almoxarifadoService';
 
 interface RequisitionListProps {
-  filter: 'user' | 'pending' | 'approved' | 'all';
+  filter: 'material' | 'compras' | 'pendentes' | 'aprovadas' | 'todas';
   userId?: number;
   showActions?: boolean;
 }
@@ -84,9 +84,9 @@ export const RequisitionList: React.FC<RequisitionListProps> = ({
   };
 
   const filteredRequisitions = requisitions.filter(req =>
-    req.observacoes?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    req.usuario?.nome?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    req.id.toString().includes(searchTerm)
+    (req.justificativa?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+     req.solicitante?.nome?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+     req.id.toString().includes(searchTerm))
   );
 
   const handleViewDetails = (requisition: Requisicao) => {
@@ -146,7 +146,7 @@ export const RequisitionList: React.FC<RequisitionListProps> = ({
                     <div className="space-y-1 text-sm text-muted-foreground">
                       <div className="flex items-center gap-2">
                         <User className="h-4 w-4" />
-                        <span>Solicitante: {requisition.usuario?.nome || 'N/A'}</span>
+                        <span>Solicitante: {requisition.solicitante?.nome || 'N/A'}</span>
                       </div>
                       <div className="flex items-center gap-2">
                         <Calendar className="h-4 w-4" />
@@ -154,10 +154,10 @@ export const RequisitionList: React.FC<RequisitionListProps> = ({
                           Criada em: {format(new Date(requisition.criadoEm), 'dd/MM/yyyy HH:mm', { locale: ptBR })}
                         </span>
                       </div>
-                      {requisition.observacoes && (
+                      {requisition.justificativa && (
                         <div className="flex items-start gap-2">
                           <FileText className="h-4 w-4 mt-0.5" />
-                          <span className="line-clamp-2">{requisition.observacoes}</span>
+                          <span className="line-clamp-2">{requisition.justificativa}</span>
                         </div>
                       )}
                     </div>

@@ -30,7 +30,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import {
   almoxarifadoService,
   type Material,
-  type RequisicaoCreate,
+  type RequisicaoMaterialCreate,
   type RequisicaoItem,
 } from "@/services/almoxarifadoService";
 
@@ -141,7 +141,7 @@ export const CreateRequisitionForm: React.FC<CreateRequisitionFormProps> = ({
 
     const newItem: SelectedItem = {
       material_id: material.id,
-      quantidade: 1,
+      quantidade_solicitada: 1,
       material: material,
     };
 
@@ -156,7 +156,7 @@ export const CreateRequisitionForm: React.FC<CreateRequisitionFormProps> = ({
 
     setSelectedItems((prev) =>
       prev.map((item) =>
-        item.material_id === materialId ? { ...item, quantidade } : item
+        item.material_id === materialId ? { ...item, quantidade_solicitada: quantidade } : item
       )
     );
   };
@@ -186,23 +186,38 @@ export const CreateRequisitionForm: React.FC<CreateRequisitionFormProps> = ({
       return;
     }
 
+    const depId = user?.departamento_id ?? user?.departamento?.id;
+    if (!depId) {
+      toast({
+        title: "Erro",
+        description: "Departamento do usuário não identificado",
+        variant: "destructive",
+      });
+      return;
+    }
+
     setLoading(true);
     try {
-      const requisicaoData: RequisicaoCreate = {
-        usuario_id: user.id,
-        observacoes: observacoes.trim() || undefined,
+      const requisicaoData: RequisicaoMaterialCreate = {
+        departamento_id: depId,
+        justificativa: observacoes.trim() || undefined,
         itens: selectedItems.map((item) => ({
           material_id: item.material_id,
-          quantidade: item.quantidade,
+          quantidade_solicitada: item.quantidade_solicitada,
         })),
       };
 
-      await almoxarifadoService.createRequisicao(requisicaoData);
+      await almoxarifadoService.criarRequisicaoMaterial(requisicaoData);
 
       toast({
         title: "Sucesso",
         description: "Requisição criada com sucesso",
       });
+
+      // Notificar listas para recarregar
+      try {
+        window.dispatchEvent(new Event('requisicoes:atualizar'));
+      } catch {}
 
       // Reset form
       setSelectedItems([]);
@@ -319,7 +334,7 @@ export const CreateRequisitionForm: React.FC<CreateRequisitionFormProps> = ({
                           {item.material.quantidade_atual}{" "}
                           {item.material.unidade_medida}
                         </div>
-                        {item.quantidade > item.material.quantidade_atual && (
+                        {item.quantidade_solicitada > item.material.quantidade_atual && (
                           <div className="flex items-center gap-1 text-red-600 text-sm mt-1">
                             <AlertTriangle className="h-4 w-4" />
                             Quantidade solicitada maior que o estoque disponível
@@ -335,7 +350,7 @@ export const CreateRequisitionForm: React.FC<CreateRequisitionFormProps> = ({
                             onClick={() =>
                               updateQuantity(
                                 item.material_id,
-                                item.quantidade - 1
+                                item.quantidade_solicitada - 1
                               )
                             }
                           >
@@ -344,7 +359,7 @@ export const CreateRequisitionForm: React.FC<CreateRequisitionFormProps> = ({
                           <Input
                             type="number"
                             min="1"
-                            value={item.quantidade}
+                            value={item.quantidade_solicitada}
                             onChange={(e) =>
                               updateQuantity(
                                 item.material_id,
@@ -359,7 +374,7 @@ export const CreateRequisitionForm: React.FC<CreateRequisitionFormProps> = ({
                             onClick={() =>
                               updateQuantity(
                                 item.material_id,
-                                item.quantidade + 1
+                                item.quantidade_solicitada + 1
                               )
                             }
                           >

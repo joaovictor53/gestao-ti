@@ -1,6 +1,12 @@
 from pydantic import BaseModel, Field, EmailStr, field_validator
 from typing import Optional, List, TYPE_CHECKING
 from datetime import datetime, date
+from enum import Enum
+
+# Enum para tipos de requisição
+class TipoRequisicaoEnum(str, Enum):
+    MATERIAL_EXPEDIENTE_LIMPEZA = "MATERIAL_EXPEDIENTE_LIMPEZA"
+    COMPRAS = "COMPRAS"
 
 # Schemas para Autenticação
 class LoginRequest(BaseModel):
@@ -543,6 +549,7 @@ class RequisicaoItemOut(RequisicaoItemBase):
 
 class RequisicaoBase(BaseModel):
     departamento_id: int
+    tipo: TipoRequisicaoEnum = TipoRequisicaoEnum.MATERIAL_EXPEDIENTE_LIMPEZA
     justificativa: Optional[str] = None
 
 class RequisicaoCreate(RequisicaoBase):
@@ -552,12 +559,30 @@ class RequisicaoUpdate(BaseModel):
     justificativa: Optional[str] = None
     motivo_rejeicao: Optional[str] = None
 
+# Schemas específicos para requisições de material
+class RequisicaoMaterialCreate(RequisicaoBase):
+    tipo: TipoRequisicaoEnum = TipoRequisicaoEnum.MATERIAL_EXPEDIENTE_LIMPEZA
+    itens: List[RequisicaoItemCreate] = Field(min_length=1)
+
+# Schemas específicos para requisições de compras
+class RequisicaoComprasCreate(RequisicaoBase):
+    tipo: TipoRequisicaoEnum = TipoRequisicaoEnum.COMPRAS
+    descricao_materiais: str = Field(min_length=10, description="Descrição detalhada dos materiais a serem comprados")
+    justificativa_compra: str = Field(min_length=10, description="Justificativa para a compra")
+    valor_estimado: Optional[str] = Field(default=None, description="Valor estimado da compra")
+    urgencia: Optional[str] = Field(default="NORMAL", description="Nível de urgência: BAIXA, NORMAL, ALTA, URGENTE")
+
 class RequisicaoOut(RequisicaoBase):
     id: int
     solicitante_id: int
     aprovador_id: Optional[int] = None
     status: str
     motivo_rejeicao: Optional[str] = None
+    # Campos específicos para requisições de compras
+    descricao_materiais: Optional[str] = None
+    justificativa_compra: Optional[str] = None
+    valor_estimado: Optional[str] = None
+    urgencia: Optional[str] = None
     criadoEm: datetime
     atualizadoEm: Optional[datetime] = None
     solicitante: Optional[UsuarioOut] = None

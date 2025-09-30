@@ -4,6 +4,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { AuthProvider } from "@/contexts/AuthContext";
+import { ConfirmProvider } from "@/contexts/ConfirmContext";
 import ProtectedRoute from "@/components/ProtectedRoute";
 import AccessControlRoute from "@/components/AccessControlRoute";
 import Dashboard from "./pages/dashboard/Dashboard";
@@ -22,6 +23,7 @@ import Requisitions from "./pages/requisitions/Requisitions";
 import Settings from "./pages/settings/Settings";
 import { ThemeProvider } from "./components/ThemeProvider"; // 1. Importe o novo componente
 import { DashboardLayout } from "./components/DashboardLayout";
+import ConfirmInitializer from "./components/ConfirmInitializer";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -38,10 +40,12 @@ const App = () => (
     {/* 2. Envolva a aplicação com o ThemeProvider */}
     <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
       <TooltipProvider>
-        <Toaster />
-        <Sonner />
-        <BrowserRouter>
-          <AuthProvider>
+        <ConfirmProvider>
+          <ConfirmInitializer />
+          <Toaster />
+          <Sonner />
+          <BrowserRouter>
+            <AuthProvider>
             <Routes>
               {/* Suas rotas continuam aqui dentro... */}
               <Route path="/login" element={<Login />} />
@@ -98,7 +102,7 @@ const App = () => (
               <Route
                 path="/people"
                 element={
-                  <AccessControlRoute accessType="users">
+                  <AccessControlRoute accessType="people">
                     <DashboardLayout>
                       <People />
                     </DashboardLayout>
@@ -158,11 +162,11 @@ const App = () => (
               <Route
                 path="/requisitions"
                 element={
-                  <ProtectedRoute requiredPermission="usuario">
+                  <AccessControlRoute accessType="requisitions">
                     <DashboardLayout>
                       <Requisitions />
                     </DashboardLayout>
-                  </ProtectedRoute>
+                  </AccessControlRoute>
                 }
               />
               <Route
@@ -178,8 +182,9 @@ const App = () => (
               {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
               <Route path="*" element={<NotFound />} />
             </Routes>
-          </AuthProvider>
-        </BrowserRouter>
+            </AuthProvider>
+          </BrowserRouter>
+        </ConfirmProvider>
       </TooltipProvider>
     </ThemeProvider>
   </QueryClientProvider>
