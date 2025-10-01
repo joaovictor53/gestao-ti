@@ -10,10 +10,11 @@ import { Separator } from "@/components/ui/separator"
 import { Textarea } from "@/components/ui/textarea"
 import { useToast } from "@/hooks/use-toast"
 import { useChamados, useCreateChamado, useUpdateChamado, useDeleteChamado } from "@/hooks/use-chamados"
-import { type Chamado } from "@/lib/api"
+import { type Chamado, Equipment } from "@/lib/api"
 import { useState, useMemo } from "react"
 import Comments from "@/components/Comments"
 import { useAuth } from "@/contexts/AuthContext"
+import { useEquipments } from "@/hooks/use-equipments"
 
 // Mapeamento de status e prioridades entre frontend e backend
 const statusMap = {
@@ -131,7 +132,9 @@ const Tickets = () => {
       titulo: formData.title,
       descricao: formData.description,
       status: reverseStatusMap[formData.status] || 'ABERTO',
-      prioridade: reversePriorityMap[formData.priority] || 'MEDIA'
+      prioridade: reversePriorityMap[formData.priority] || 'MEDIA',
+      categoria: formData.categoria || null,
+      equipamento_id: formData.equipamento_id || null
     }
     
     createMutation.mutate(payload, {
@@ -148,7 +151,9 @@ const Tickets = () => {
       titulo: formData.title,
       descricao: formData.description,
       status: reverseStatusMap[formData.status],
-      prioridade: reversePriorityMap[formData.priority]
+      prioridade: reversePriorityMap[formData.priority],
+      categoria: formData.categoria || null,
+      equipamento_id: formData.equipamento_id || null
     }
     
     updateMutation.mutate(
@@ -236,14 +241,44 @@ const Tickets = () => {
                       <div className="flex items-center gap-3">
                         <span className="font-medium text-primary">#{chamado.id}</span>
                         <Badge variant="outline">Chamado</Badge>
+                        {chamado.criado_por && (
+                          <Badge variant="secondary" className="text-xs">
+                            Solicitante: {chamado.criado_por.nome}
+                          </Badge>
+                        )}
                       </div>
                       <h3 className="font-medium">{chamado.titulo}</h3>
-                      <p className="text-sm text-muted-foreground">
-                        Criado em {formatDate(chamado.criadoEm)}
-                        {chamado.atualizadoEm && chamado.atualizadoEm !== chamado.criadoEm && (
-                          <span> • Atualizado em {formatDate(chamado.atualizadoEm)}</span>
+                      <div className="space-y-1">
+                        <p className="text-sm text-muted-foreground">
+                          Criado em {formatDate(chamado.criadoEm)}
+                          {chamado.atualizadoEm && chamado.atualizadoEm !== chamado.criadoEm && (
+                            <span> • Atualizado em {formatDate(chamado.atualizadoEm)}</span>
+                          )}
+                        </p>
+                        {chamado.criado_por && (
+                          <p className="text-sm text-muted-foreground">
+                            <span className="font-medium">Solicitante:</span> {chamado.criado_por.nome}
+                            {chamado.criado_por.email && (
+                              <span className="text-xs ml-1">({chamado.criado_por.email})</span>
+                            )}
+                          </p>
                         )}
-                      </p>
+                        {chamado.departamento && (
+                          <p className="text-sm text-muted-foreground">
+                            <span className="font-medium">Departamento:</span> {chamado.departamento.nome}
+                          </p>
+                        )}
+                        {chamado.categoria && (
+                          <p className="text-sm text-muted-foreground">
+                            <span className="font-medium">Categoria:</span> {chamado.categoria}
+                          </p>
+                        )}
+                        {chamado.equipamento && (
+                          <p className="text-sm text-muted-foreground">
+                            <span className="font-medium">Equipamento:</span> {chamado.equipamento.nome} - {chamado.equipamento.tipo}
+                          </p>
+                        )}
+                      </div>
                     </div>
                     <div className="flex items-center gap-2">
                       <Badge className={getPriorityColor(priorityMap[chamado.prioridade])}>
@@ -326,6 +361,12 @@ const Tickets = () => {
                     <p><span className="font-medium">Data de criação:</span> {formatDate(selectedTicket.criadoEm)}</p>
                     <p><span className="font-medium">Prioridade:</span> {priorityMap[selectedTicket.prioridade]}</p>
                     <p><span className="font-medium">Status:</span> {statusMap[selectedTicket.status]}</p>
+                    {selectedTicket.categoria && (
+                      <p><span className="font-medium">Categoria:</span> {selectedTicket.categoria}</p>
+                    )}
+                    {selectedTicket.equipamento && (
+                      <p><span className="font-medium">Equipamento:</span> {selectedTicket.equipamento.nome} - {selectedTicket.equipamento.tipo}</p>
+                    )}
                   </div>
                 </div>
 
@@ -421,8 +462,16 @@ const TicketForm = ({ initialData, onSubmit, onCancel, isEditing = false }: any)
     title: initialData?.titulo || '',
     description: initialData?.descricao || '',
     priority: initialData ? priorityMap[initialData.prioridade] : 'Média',
-    status: initialData ? statusMap[initialData.status] : 'Aberto'
+    status: initialData ? statusMap[initialData.status] : 'Aberto',
+    categoria: initialData?.categoria || '',
+    equipamento_id: initialData?.equipamento_id || ''
   })
+
+  // Buscar equipamentos do departamento do usuário
+  const { data: equipments = [] } = useEquipments()
+  const userDepartmentEquipments = equipments.filter(
+    (equipment: Equipment) => equipment.departamento_id === user?.departamento_id
+  )
 
   const handleSubmit = (e: any) => {
     e.preventDefault()
@@ -462,6 +511,49 @@ const TicketForm = ({ initialData, onSubmit, onCancel, isEditing = false }: any)
             </SelectContent>
           </Select>
         </div>
+
+        <div className="space-y-2">
+          <Label htmlFor="categoria">Categoria</Label>
+          <Select 
+            value={formData.categoria} 
+            onValueChange={(value) => setFormData(prev => ({ ...prev, categoria: value, equipamento_id: value === 'equipamento' ? prev.equipamento_id : '' }))}
+          >
+            <SelectTrigger>
+              <SelectValue placeholder="Selecione uma categoria" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="computador">Computador</SelectItem>
+              <SelectItem value="impressora">Impressora</SelectItem>
+              <SelectItem value="equipamento">Equipamento Específico</SelectItem>
+              <SelectItem value="email">E-mail</SelectItem>
+              <SelectItem value="internet">Internet</SelectItem>
+              <SelectItem value="sistema">Sistema</SelectItem>
+              <SelectItem value="telefone">Telefone</SelectItem>
+              <SelectItem value="outro">Outro</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+
+        {formData.categoria === 'equipamento' && userDepartmentEquipments.length > 0 && (
+          <div className="col-span-2 space-y-2">
+            <Label htmlFor="equipamento">Equipamento</Label>
+            <Select 
+              value={formData.equipamento_id.toString()} 
+              onValueChange={(value) => setFormData(prev => ({ ...prev, equipamento_id: parseInt(value) }))}
+            >
+              <SelectTrigger>
+                <SelectValue placeholder="Selecione um equipamento" />
+              </SelectTrigger>
+              <SelectContent>
+                {userDepartmentEquipments.map((equipment: Equipment) => (
+                  <SelectItem key={equipment.id} value={equipment.id.toString()}>
+                    {equipment.nome} - {equipment.tipo} ({equipment.numero_serie})
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        )}
 
         {canEditStatus && (
           <div className="space-y-2">

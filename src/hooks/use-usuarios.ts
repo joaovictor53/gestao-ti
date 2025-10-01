@@ -7,6 +7,7 @@ import {
   deleteUsuario,
   toggleUsuarioStatus,
   changeUsuarioPassword,
+  updateUsuarioFuncoes,
   type Usuario, 
   type UsuarioCreate, 
   type UsuarioUpdate 
@@ -160,6 +161,32 @@ export function useChangeUsuarioPassword() {
     onError: (error) => {
       toast({
         title: 'Erro ao alterar senha',
+        description: error.message,
+        variant: 'destructive',
+      })
+    },
+  })
+}
+
+// Hook para atualizar funções (roles) do usuário
+export function useUpdateUsuarioFuncoes() {
+  const queryClient = useQueryClient()
+  const { toast } = useToast()
+
+  return useMutation({
+    mutationFn: ({ id, funcao_ids }: { id: number; funcao_ids: number[] }) =>
+      updateUsuarioFuncoes(id, funcao_ids),
+    onSuccess: (updatedUsuario) => {
+      queryClient.invalidateQueries({ queryKey: ['usuarios'] })
+      queryClient.invalidateQueries({ queryKey: ['usuarios', updatedUsuario.id] })
+      toast({
+        title: 'Funções atualizadas',
+        description: `Funções do usuário "${updatedUsuario.nome}" foram atualizadas com sucesso.`,
+      })
+    },
+    onError: (error: any) => {
+      toast({
+        title: 'Erro ao atualizar funções',
         description: error.message,
         variant: 'destructive',
       })

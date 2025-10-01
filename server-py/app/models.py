@@ -22,6 +22,12 @@ class TipoPessoaEnum(str, enum.Enum):
     PRESTADOR_SERVICO = "PRESTADOR_SERVICO"
     TERCEIRO = "TERCEIRO"
 
+class PrioridadeAvisoEnum(str, enum.Enum):
+    BAIXA = "BAIXA"
+    MEDIA = "MEDIA"
+    ALTA = "ALTA"
+    URGENTE = "URGENTE"
+
 class Departamento(Base):
     __tablename__ = "departamentos"
     
@@ -135,6 +141,10 @@ class Chamado(Base):
     atribuidoParaId = Column(Integer, ForeignKey("usuarios.id"), nullable=True)
     departamento_id = Column(Integer, ForeignKey("departamentos.id"), nullable=True)
     
+    # Novos campos para categoria e equipamento
+    categoria = Column(String, nullable=True)  # Ex: computador, impressora, email, internet, etc.
+    equipamento_id = Column(Integer, ForeignKey("equipamentos.id"), nullable=True)
+    
     # Timestamps
     criadoEm = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
     atualizadoEm = Column(DateTime(timezone=True), onupdate=func.now(), server_default=func.now())
@@ -144,6 +154,7 @@ class Chamado(Base):
     criado_por = relationship("Usuario", foreign_keys=[criadoPorId], back_populates="chamados_criados")
     atribuido_para = relationship("Usuario", foreign_keys=[atribuidoParaId], back_populates="chamados_atribuidos")
     departamento = relationship("Departamento", back_populates="chamados")
+    equipamento = relationship("Equipamento", foreign_keys=[equipamento_id])
     comentarios = relationship("ChamadoComentario", back_populates="chamado", cascade="all, delete-orphan")
     notificacoes = relationship("Notificacao", back_populates="chamado")
 
@@ -458,3 +469,20 @@ class MovimentacaoSuprimento(Base):
     suprimento = relationship("Suprimento", back_populates="movimentacoes")
     equipamento_destino = relationship("Equipamento")
     usuario = relationship("Usuario")
+
+class Aviso(Base):
+    __tablename__ = "avisos"
+    
+    id = Column(Integer, primary_key=True, index=True)
+    titulo = Column(String(200), nullable=False)
+    conteudo = Column(Text, nullable=False)
+    prioridade = Column(Enum(PrioridadeAvisoEnum), nullable=False, default=PrioridadeAvisoEnum.MEDIA)
+    fixado = Column(Boolean, default=False)
+    ativo = Column(Boolean, default=True)
+    autor_id = Column(Integer, ForeignKey("usuarios.id"), nullable=False)
+    visualizacoes = Column(Integer, default=0)
+    criadoEm = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    atualizadoEm = Column(DateTime(timezone=True), onupdate=func.now(), server_default=func.now())
+    
+    # Relationships
+    autor = relationship("Usuario")

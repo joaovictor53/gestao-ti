@@ -4,7 +4,6 @@ import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Separator } from '@/components/ui/separator'
 import EmailConfig from '@/components/EmailConfig'
-import DepartmentConfig from '@/components/DepartmentConfig'
 import { 
   Settings as SettingsIcon, 
   Shield, 
@@ -15,8 +14,7 @@ import {
   Palette,
   Globe,
   Lock,
-  Mail,
-  Building2
+  Mail
 } from 'lucide-react'
 import RolesManagementDialog from '@/components/RolesManagementDialog'
 import { useAuth } from '@/contexts/AuthContext'
@@ -58,13 +56,7 @@ const Settings: React.FC = () => {
           ),
           permission: "usuarios.visualizar"
         },
-        {
-          title: "Departamentos",
-          description: "Configure os departamentos da organização",
-          icon: Building2,
-          component: <DepartmentConfig />,
-          permission: "departamentos.visualizar"
-        }
+
       ]
     },
     {

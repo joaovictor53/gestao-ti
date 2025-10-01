@@ -42,6 +42,7 @@ import {
   useDeleteUsuario,
   useToggleUsuarioStatus,
   useChangeUsuarioPassword,
+  useUpdateUsuarioFuncoes,
 } from "@/hooks/use-usuarios";
 
 import { usePessoas, useConcederAcesso } from "@/hooks/use-people";
@@ -421,6 +422,7 @@ const Users = () => {
   const { data: departamentos = [] } = useDepartamentos();
   const concederAcesso = useConcederAcesso();
   const updateUsuario = useUpdateUsuario();
+  const updateUsuarioFuncoes = useUpdateUsuarioFuncoes();
   const deleteUsuario = useDeleteUsuario();
   const toggleUsuarioStatus = useToggleUsuarioStatus();
   const changeUsuarioPassword = useChangeUsuarioPassword();
@@ -465,10 +467,26 @@ const Users = () => {
   const handleUpdateUser = async (data: any) => {
     if (!selectedUser) return;
     try {
+      const { funcao_ids, senha, departamento_id, ...rest } = data;
+      const payload = {
+        ...rest,
+        departamento_id: departamento_id ? Number(departamento_id) : undefined,
+      };
+
+      // Atualiza dados básicos do usuário
       await updateUsuario.mutateAsync({
         id: selectedUser.id,
-        data,
+        data: payload,
       });
+
+      // Atualiza funções (roles) do usuário
+      if (Array.isArray(funcao_ids)) {
+        await updateUsuarioFuncoes.mutateAsync({
+          id: selectedUser.id,
+          funcao_ids,
+        });
+      }
+
       setIsEditModalOpen(false);
       setSelectedUser(null);
     } catch (error) {
@@ -869,6 +887,23 @@ const Users = () => {
                 </div>
               </div>
             </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Modal de Edição */}
+      <Dialog open={isEditModalOpen} onOpenChange={setIsEditModalOpen}>
+        <DialogContent className="sm:max-w-[500px]">
+          <DialogHeader>
+            <DialogTitle>Editar Usuário</DialogTitle>
+          </DialogHeader>
+          {selectedUser && (
+            <UserForm
+              initialData={selectedUser}
+              onSubmit={handleUpdateUser}
+              onCancel={() => setIsEditModalOpen(false)}
+              isEditing={true}
+            />
           )}
         </DialogContent>
       </Dialog>

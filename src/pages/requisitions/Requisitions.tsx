@@ -1,33 +1,35 @@
-import React, { useState } from 'react';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { 
-  Plus, 
-  FileText, 
-  Clock, 
-  CheckCircle, 
+import React, { useState } from "react";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  Plus,
+  FileText,
+  Clock,
+  CheckCircle,
   Package,
   ShoppingCart,
-} from 'lucide-react';
-import { useAuth } from '@/contexts/AuthContext';
-import { RequisitionList } from './_components/requisition-list';
-import { CreateRequisitionForm } from './_components/create-requisition-form';
-import { CreatePurchaseRequisitionForm } from './_components/create-purchase-requisition-form';
+} from "lucide-react";
+import { useAuth } from "@/contexts/AuthContext";
+import { RequisitionList } from "./_components/requisition-list";
+import { CreateRequisitionForm } from "./_components/create-requisition-form";
+import { CreatePurchaseRequisitionForm } from "./_components/create-purchase-requisition-form";
 
 const Requisitions: React.FC = () => {
-  const { 
-    user, 
-    canAccessWarehouse, 
+  const {
+    user,
+    canAccessWarehouse,
     canCreateMaterialRequisition,
     canCreatePurchaseRequisition,
     canViewMaterialRequisitions,
     canViewPurchaseRequisitions,
-    canManageRequisitions
+    canManageRequisitions,
   } = useAuth();
-  const [showCreateMaterialDialog, setShowCreateMaterialDialog] = useState(false);
-  const [showCreatePurchaseDialog, setShowCreatePurchaseDialog] = useState(false);
-  const [activeTab, setActiveTab] = useState('material');
+  const [showCreateMaterialDialog, setShowCreateMaterialDialog] =
+    useState(false);
+  const [showCreatePurchaseDialog, setShowCreatePurchaseDialog] =
+    useState(false);
+  const [activeTab, setActiveTab] = useState("material");
 
   // Usar as funções do contexto para verificar permissões
   const canCreateMaterial = canCreateMaterialRequisition();
@@ -48,39 +50,46 @@ const Requisitions: React.FC = () => {
         </div>
         <div className="flex gap-2">
           {canCreateMaterial && (
-            <Button onClick={() => setShowCreateMaterialDialog(true)} variant="outline">
+            <Button
+              onClick={() => setShowCreateMaterialDialog(true)}
+              variant="outline"
+            >
               <Package className="h-4 w-4 mr-2" />
-              Material
+              Requisitar Material
             </Button>
           )}
           {canCreatePurchase && (
             <Button onClick={() => setShowCreatePurchaseDialog(true)}>
               <ShoppingCart className="h-4 w-4 mr-2" />
-              Compras
+              Requisitar Compra
             </Button>
           )}
         </div>
       </div>
 
       {/* Tabs de Requisições */}
-      <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
+      <Tabs
+        value={activeTab}
+        onValueChange={setActiveTab}
+        className="space-y-4"
+      >
         <TabsList>
           {canViewMaterial && (
             <TabsTrigger value="material">
               <Package className="h-4 w-4 mr-2" />
-              Material
+              Requisições de Material
             </TabsTrigger>
           )}
           {canViewPurchase && (
             <TabsTrigger value="compras">
               <ShoppingCart className="h-4 w-4 mr-2" />
-              Compras
+              Requisições de Compras
             </TabsTrigger>
           )}
           {canManage && (
             <TabsTrigger value="gerenciar">
               <FileText className="h-4 w-4 mr-2" />
-              Gerenciar
+              Gerenciar Requisições
             </TabsTrigger>
           )}
         </TabsList>
@@ -135,13 +144,13 @@ const Requisitions: React.FC = () => {
                 </TabsTrigger>
               </TabsList>
               <TabsContent value="pendentes">
-                <RequisitionList filter="pendentes" />
+                <RequisitionList filter="pendentes" showActions={true} />
               </TabsContent>
               <TabsContent value="aprovadas">
-                <RequisitionList filter="aprovadas" />
+                <RequisitionList filter="aprovadas" showActions={true} />
               </TabsContent>
               <TabsContent value="todas">
-                <RequisitionList filter="todas" />
+                <RequisitionList filter="todas" showActions={true} />
               </TabsContent>
             </Tabs>
           </TabsContent>
@@ -149,12 +158,12 @@ const Requisitions: React.FC = () => {
       </Tabs>
 
       {/* Diálogos de Criação */}
-      <CreateRequisitionForm 
+      <CreateRequisitionForm
         open={showCreateMaterialDialog}
         onOpenChange={setShowCreateMaterialDialog}
       />
-      
-      <CreatePurchaseRequisitionForm 
+
+      <CreatePurchaseRequisitionForm
         open={showCreatePurchaseDialog}
         onOpenChange={setShowCreatePurchaseDialog}
       />

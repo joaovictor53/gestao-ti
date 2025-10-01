@@ -9,6 +9,7 @@ import {
   Building,
   UserCheck,
   UserPlus,
+  Building2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -47,6 +48,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   usePessoas,
   useCreatePessoa,
@@ -62,6 +64,7 @@ import {
   type PessoaCreate,
   type PessoaUpdate,
 } from "@/lib/api";
+import DepartmentConfig from "@/components/DepartmentConfig";
 
 export default function People() {
   const [searchTerm, setSearchTerm] = useState("");
@@ -199,9 +202,26 @@ export default function People() {
             Gestão de Pessoas
           </h1>
           <p className="text-muted-foreground">
-            Gerencie pessoas e controle de acesso ao sistema
+            Gerencie pessoas, departamentos e controle de acesso ao sistema
           </p>
         </div>
+      </div>
+
+      {/* Abas */}
+      <Tabs defaultValue="pessoas" className="space-y-6">
+        <TabsList className="grid w-full grid-cols-2">
+          <TabsTrigger value="pessoas" className="flex items-center gap-2">
+            <Users className="h-4 w-4" />
+            Pessoas
+          </TabsTrigger>
+          <TabsTrigger value="departamentos" className="flex items-center gap-2">
+            <Building2 className="h-4 w-4" />
+            Departamentos
+          </TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="pessoas" className="space-y-6">
+          <div className="flex items-center justify-between">
         <Dialog open={isCreateDialogOpen} onOpenChange={setIsCreateDialogOpen}>
           <DialogTrigger asChild>
             <Button onClick={resetForm}>
@@ -578,6 +598,12 @@ export default function People() {
           </div>
         </DialogContent>
       </Dialog>
+        </TabsContent>
+
+        <TabsContent value="departamentos" className="space-y-6">
+          <DepartmentConfig />
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }

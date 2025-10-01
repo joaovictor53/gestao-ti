@@ -30,6 +30,32 @@ interface AuthContextType {
     canCreate: boolean;
     canDelete: boolean;
   };
+  canViewNotices: () => boolean;
+  canCreateNotices: () => boolean;
+  canEditNotices: () => boolean;
+  canDeleteNotices: () => boolean;
+  canManageAllNotices: () => boolean;
+  getNoticesAccess: () => {
+    canView: boolean;
+    canCreate: boolean;
+    canEdit: boolean;
+    canDelete: boolean;
+    canManageAll: boolean;
+  };
+  canAccessReports: () => boolean;
+  canViewInventoryReports: () => boolean;
+  canViewWarehouseReports: () => boolean;
+  canViewTicketReports: () => boolean;
+  canViewUserReports: () => boolean;
+  canManageReports: () => boolean;
+  getReportsAccess: () => {
+    canAccess: boolean;
+    canViewInventory: boolean;
+    canViewWarehouse: boolean;
+    canViewTickets: boolean;
+    canViewUsers: boolean;
+    canManage: boolean;
+  };
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -205,7 +231,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
 
   // Funções de acesso específicas
   const canAccessDashboard = (): boolean => {
-    return hasPermission("sistema.dashboard") || !!user; // Dashboard básico para todos os usuários autenticados
+    // Verificar se o usuário é administrador por função
+    const isAdminByRole = user?.funcoes?.some((f: any) => f.nome === "Administrador");
+    
+    // Verificar se o usuário é administrador por tipo
+    const isAdminByType = user?.tipo === "admin";
+    
+    // Permitir acesso apenas para administradores
+    return isAdminByRole || isAdminByType || false;
   };
 
   const canAccessInventory = (): boolean => {
@@ -281,6 +314,78 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     };
   };
 
+  // Funções de permissões para avisos
+  const canViewNotices = (): boolean => {
+    return hasPermission("avisos.visualizar");
+  };
+
+  const canCreateNotices = (): boolean => {
+    return hasPermission("avisos.criar");
+  };
+
+  const canEditNotices = (): boolean => {
+    return hasPermission("avisos.editar");
+  };
+
+  const canDeleteNotices = (): boolean => {
+    return hasPermission("avisos.excluir");
+  };
+
+  const canManageAllNotices = (): boolean => {
+    return hasPermission("avisos.gerenciar");
+  };
+
+  const getNoticesAccess = () => {
+    return {
+      canView: canViewNotices(),
+      canCreate: canCreateNotices(),
+      canEdit: canEditNotices(),
+      canDelete: canDeleteNotices(),
+      canManageAll: canManageAllNotices(),
+    };
+  };
+
+  // Funções de acesso a relatórios
+  const canAccessReports = (): boolean => {
+    return hasPermission("relatorios.visualizar") || 
+           hasPermission("relatorios.inventario") || 
+           hasPermission("relatorios.almoxarifado") || 
+           hasPermission("relatorios.chamados") || 
+           hasPermission("relatorios.usuarios") ||
+           hasPermission("relatorios.gerenciar");
+  };
+
+  const canViewInventoryReports = (): boolean => {
+    return hasPermission("relatorios.inventario") || hasPermission("relatorios.gerenciar");
+  };
+
+  const canViewWarehouseReports = (): boolean => {
+    return hasPermission("relatorios.almoxarifado") || hasPermission("relatorios.gerenciar");
+  };
+
+  const canViewTicketReports = (): boolean => {
+    return hasPermission("relatorios.chamados") || hasPermission("relatorios.gerenciar");
+  };
+
+  const canViewUserReports = (): boolean => {
+    return hasPermission("relatorios.usuarios") || hasPermission("relatorios.gerenciar");
+  };
+
+  const canManageReports = (): boolean => {
+    return hasPermission("relatorios.gerenciar");
+  };
+
+  const getReportsAccess = () => {
+    return {
+      canAccess: canAccessReports(),
+      canViewInventory: canViewInventoryReports(),
+      canViewWarehouse: canViewWarehouseReports(),
+      canViewTickets: canViewTicketReports(),
+      canViewUsers: canViewUserReports(),
+      canManage: canManageReports(),
+    };
+  };
+
   const value: AuthContextType = {
     user,
     login,
@@ -305,6 +410,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     canViewPurchaseRequisitions,
     canManageRequisitions,
     getWarehouseAccess,
+    canViewNotices,
+    canCreateNotices,
+    canEditNotices,
+    canDeleteNotices,
+    canManageAllNotices,
+    getNoticesAccess,
+    canAccessReports,
+    canViewInventoryReports,
+    canViewWarehouseReports,
+    canViewTicketReports,
+    canViewUserReports,
+    canManageReports,
+    getReportsAccess,
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

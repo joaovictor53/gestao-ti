@@ -5,7 +5,7 @@ import { Loader2 } from 'lucide-react'
 
 interface AccessControlRouteProps {
   children: React.ReactNode
-  accessType: 'dashboard' | 'inventory' | 'users' | 'warehouse' | 'knowledge' | 'people' | 'requisitions'
+  accessType: 'dashboard' | 'inventory' | 'users' | 'warehouse' | 'knowledge' | 'people' | 'requisitions' | 'reports'
   redirectTo?: string
 }
 
@@ -23,6 +23,7 @@ const AccessControlRoute: React.FC<AccessControlRouteProps> = ({
     canAccessWarehouse,
     canAccessPeople,
     canAccessRequisitions,
+    canAccessReports,
     user
   } = useAuth()
 
@@ -50,7 +51,7 @@ const AccessControlRoute: React.FC<AccessControlRouteProps> = ({
   switch (accessType) {
     case 'dashboard':
       hasAccess = canAccessDashboard()
-      errorMessage = "Apenas administradores e técnicos podem acessar o dashboard."
+      errorMessage = "Apenas administradores podem acessar o dashboard."
       break
     case 'inventory':
       hasAccess = canAccessInventory()
@@ -75,6 +76,10 @@ const AccessControlRoute: React.FC<AccessControlRouteProps> = ({
     case 'requisitions':
       hasAccess = canAccessRequisitions()
       errorMessage = "Você não tem permissão para acessar requisições."
+      break
+    case 'reports':
+      hasAccess = canAccessReports()
+      errorMessage = "Você não tem permissão para acessar relatórios."
       break
     default:
       hasAccess = false

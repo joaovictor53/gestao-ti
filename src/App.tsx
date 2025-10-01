@@ -12,15 +12,18 @@ import Tickets from "./pages/tickets/Tickets";
 import Inventory from "./pages/inventory/Inventory";
 import Users from "./pages/users/Users";
 import People from "./pages/people/People";
-import Departments from "./pages/departments/Departments";
+
 import Notifications from "./pages/notifications/Notifications";
+import Avisos from "./pages/bulletin/Avisos";
 import Login from "./pages/login/Login";
 import NotFound from "./pages/notfound/NotFound";
 import { MaterialLimpeza } from "./pages/warehouse";
 import { MaterialExpediente } from "./pages/warehouse";
 import Knowledge from "./pages/knowledge/knowledge";
+import Help from "./pages/help/Help";
 import Requisitions from "./pages/requisitions/Requisitions";
 import Settings from "./pages/settings/Settings";
+import Reports from "./pages/reports/Reports";
 import { ThemeProvider } from "./components/ThemeProvider"; // 1. Importe o novo componente
 import { DashboardLayout } from "./components/DashboardLayout";
 import ConfirmInitializer from "./components/ConfirmInitializer";
@@ -72,7 +75,7 @@ const App = () => (
               <Route
                 path="/tickets"
                 element={
-                  <ProtectedRoute requiredPermission="usuario">
+                  <ProtectedRoute allowedPermissions={["chamados.visualizar_todos", "chamados.visualizar_proprios"]}>
                     <DashboardLayout>
                       <Tickets />
                     </DashboardLayout>
@@ -109,16 +112,7 @@ const App = () => (
                   </AccessControlRoute>
                 }
               />
-              <Route
-                path="/departments"
-                element={
-                  <ProtectedRoute requiredPermission="admin">
-                    <DashboardLayout>
-                      <Departments />
-                    </DashboardLayout>
-                  </ProtectedRoute>
-                }
-              />
+
               <Route
                 path="/notifications"
                 element={
@@ -152,9 +146,19 @@ const App = () => (
               <Route
                 path="/knowledge"
                 element={
-                  <AccessControlRoute accessType="users">
+                  <AccessControlRoute accessType="knowledge">
                     <DashboardLayout>
                       <Knowledge />
+                    </DashboardLayout>
+                  </AccessControlRoute>
+                }
+              />
+              <Route
+                path="/help"
+                element={
+                  <AccessControlRoute accessType="knowledge">
+                    <DashboardLayout>
+                      <Help />
                     </DashboardLayout>
                   </AccessControlRoute>
                 }
@@ -175,6 +179,26 @@ const App = () => (
                   <ProtectedRoute requiredPermission="sistema.configurar">
                     <DashboardLayout>
                       <Settings />
+                    </DashboardLayout>
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/reports"
+                element={
+                  <AccessControlRoute accessType="reports">
+                    <DashboardLayout>
+                      <Reports />
+                    </DashboardLayout>
+                  </AccessControlRoute>
+                }
+              />
+              <Route
+                path="/bulletin"
+                element={
+                  <ProtectedRoute requiredPermission="usuario">
+                    <DashboardLayout>
+                      <Avisos />
                     </DashboardLayout>
                   </ProtectedRoute>
                 }

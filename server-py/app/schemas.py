@@ -8,6 +8,13 @@ class TipoRequisicaoEnum(str, Enum):
     MATERIAL_EXPEDIENTE_LIMPEZA = "MATERIAL_EXPEDIENTE_LIMPEZA"
     COMPRAS = "COMPRAS"
 
+# Enum para prioridade de avisos
+class PrioridadeAvisoEnum(str, Enum):
+    BAIXA = "BAIXA"
+    MEDIA = "MEDIA"
+    ALTA = "ALTA"
+    URGENTE = "URGENTE"
+
 # Schemas para Autenticação
 class LoginRequest(BaseModel):
     email: EmailStr
@@ -186,6 +193,8 @@ class ChamadoBase(BaseModel):
     descricao: str = Field(min_length=3)
     status: Optional[str] = Field(default="ABERTO")
     prioridade: Optional[str] = Field(default="MEDIA")
+    categoria: Optional[str] = None
+    equipamento_id: Optional[int] = None
 
 class ChamadoCreate(ChamadoBase):
     criadoPorId: Optional[int] = None
@@ -199,6 +208,8 @@ class ChamadoUpdate(BaseModel):
     prioridade: Optional[str] = None
     atribuidoParaId: Optional[int] = None
     departamento_id: Optional[int] = None
+    categoria: Optional[str] = None
+    equipamento_id: Optional[int] = None
 
 class ChamadoOut(ChamadoBase):
     id: int
@@ -213,6 +224,7 @@ class ChamadoOut(ChamadoBase):
     criado_por: Optional[UsuarioOut] = None
     atribuido_para: Optional[UsuarioOut] = None
     departamento: Optional[DepartamentoOut] = None
+    equipamento: Optional["EquipamentoOut"] = None
     comentarios: List["ChamadoComentarioOut"] = []
 
     class Config:
@@ -401,6 +413,7 @@ class EquipamentoBase(BaseModel):
     numero_serie: Optional[str] = Field(max_length=100, default=None)
     status: str
     localizacao: Optional[str] = Field(max_length=200, default=None)
+    departamento_id: Optional[int] = None
     data_aquisicao: Optional[date] = None
     observacoes: Optional[str] = None
     data_ultima_manutencao: Optional[date] = None
@@ -593,6 +606,36 @@ class RequisicaoOut(RequisicaoBase):
     class Config:
         from_attributes = True
 
+# Schemas para Aviso
+class AvisoBase(BaseModel):
+    titulo: str = Field(min_length=3, max_length=200)
+    conteudo: str = Field(min_length=10)
+    prioridade: PrioridadeAvisoEnum = PrioridadeAvisoEnum.MEDIA
+    fixado: Optional[bool] = Field(default=False)
+
+class AvisoCreate(AvisoBase):
+    pass
+
+class AvisoUpdate(BaseModel):
+    titulo: Optional[str] = Field(default=None, min_length=3, max_length=200)
+    conteudo: Optional[str] = Field(default=None, min_length=10)
+    prioridade: Optional[PrioridadeAvisoEnum] = None
+    fixado: Optional[bool] = None
+    ativo: Optional[bool] = None
+
+class AvisoOut(AvisoBase):
+    id: int
+    ativo: bool
+    autor_id: int
+    visualizacoes: int
+    criadoEm: datetime
+    atualizadoEm: Optional[datetime]
+    autor: Optional['UsuarioOut'] = None
+
+    class Config:
+        from_attributes = True
+
 # Resolver referência circular
 ChamadoComentarioOut.model_rebuild()
 NotificacaoOut.model_rebuild()
+AvisoOut.model_rebuild()

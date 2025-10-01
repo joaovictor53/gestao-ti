@@ -14,10 +14,12 @@ import {
   ChevronDown,
   Contact,
   ClipboardList,
+  Bell,
+  BarChart3,
 } from "lucide-react";
 import { NavLink, useLocation } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
-import UserInfo from "@/components/UserInfo";
+
 import itLogo from "@/assets/it-logo.png";
 
 import {
@@ -57,6 +59,12 @@ const allItems = [
     url: "/users",
     icon: Users,
     permission: "usuarios.visualizar" as const,
+  },
+  {
+    title: "Relatórios",
+    url: "/reports",
+    icon: BarChart3,
+    permission: "relatorios.visualizar" as const,
   },
 ];
 
@@ -123,21 +131,37 @@ const supportItems = [
     icon: HelpCircle,
     permission: "sistema.dashboard" as const, // Disponível para todos os usuários autenticados
   },
+  {
+    title: "Avisos",
+    url: "/bulletin",
+    icon: Bell,
+    permission: "sistema.dashboard" as const, // Disponível para todos os usuários autenticados
+  },
 ];
 
 export function ITSidebar() {
-  const { hasPermission, canAccessWarehouse } = useAuth();
+  const {
+    hasPermission,
+    canAccessWarehouse,
+    canAccessDashboard,
+    canAccessTickets,
+  } = useAuth();
   const location = useLocation();
   const currentPath = location.pathname;
   const { state } = useSidebar();
   const [isAlmoxarifadoOpen, setIsAlmoxarifadoOpen] = useState(false);
-  
+
   // Determinar se o sidebar está colapsado
   const collapsed = state === "collapsed";
 
   // Filtrar itens principais baseado nas permissões do usuário
   const filterMainItems = () => {
     return allItems.filter((item) => {
+      // Verificação especial para o Dashboard - apenas administradores
+      if (item.title === "Dashboard") {
+        return canAccessDashboard();
+      }
+
       if (item.permission) {
         return hasPermission(item.permission);
       }
@@ -148,6 +172,10 @@ export function ITSidebar() {
   // Filtrar itens de gerenciamento
   const filterManagementItems = () => {
     return managementItems.filter((item) => {
+      // Base de Conhecimento acessível a todos os usuários autenticados
+      if (item.title === "Base de Conhecimento") {
+        return true;
+      }
       return hasPermission(item.permission);
     });
   };
@@ -163,6 +191,13 @@ export function ITSidebar() {
   // Suporte disponível para usuários autenticados com acesso a tickets
   const filterSupportItems = () => {
     return supportItems.filter((item) => {
+      if (item.title === "Tickets") {
+        return canAccessTickets();
+      }
+      // Ajuda acessível a todos os usuários autenticados
+      if (item.title === "Ajuda") {
+        return true;
+      }
       return hasPermission(item.permission);
     });
   };
@@ -218,7 +253,9 @@ export function ITSidebar() {
                   className="w-full h-full object-cover"
                 />
               </div>
-              <span className="font-semibold text-lg text-sidebar-foreground">TI Dashboard</span>
+              <span className="font-semibold text-lg text-sidebar-foreground">
+                TI Dashboard
+              </span>
             </div>
           )}
         </div>
@@ -239,9 +276,7 @@ export function ITSidebar() {
               <SidebarMenu>
                 <SidebarMenuItem>
                   <SidebarMenuButton
-                    onClick={() =>
-                      setIsAlmoxarifadoOpen(!isAlmoxarifadoOpen)
-                    }
+                    onClick={() => setIsAlmoxarifadoOpen(!isAlmoxarifadoOpen)}
                     className="w-full justify-between"
                   >
                     <div className="flex items-center gap-2">

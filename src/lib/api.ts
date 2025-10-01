@@ -156,6 +156,36 @@ export interface ConcederAcessoRequest {
   senha: string;
 }
 
+// --- INTERFACES PARA AVISOS ---
+export interface Aviso {
+  id: number;
+  titulo: string;
+  conteudo: string;
+  prioridade: "BAIXA" | "MEDIA" | "ALTA" | "URGENTE";
+  fixado: boolean;
+  ativo: boolean;
+  autor_id: number;
+  visualizacoes: number;
+  criadoEm: string;
+  atualizadoEm?: string;
+  autor?: Usuario;
+}
+
+export interface AvisoCreate {
+  titulo: string;
+  conteudo: string;
+  prioridade?: "BAIXA" | "MEDIA" | "ALTA" | "URGENTE";
+  fixado?: boolean;
+}
+
+export interface AvisoUpdate {
+  titulo?: string;
+  conteudo?: string;
+  prioridade?: "BAIXA" | "MEDIA" | "ALTA" | "URGENTE";
+  fixado?: boolean;
+  ativo?: boolean;
+}
+
 // --- INTERFACES PARA MARCAS ---
 export interface Marca {
   id: number;
@@ -342,6 +372,9 @@ export interface Chamado {
   responsavelId?: number;
   solicitante?: Usuario;
   responsavel?: Usuario;
+  categoria?: string;
+  equipamento_id?: number;
+  equipamento?: Equipamento;
   criadoEm: string;
   atualizadoEm?: string;
 }
@@ -353,6 +386,8 @@ export interface ChamadoCreate {
   prioridade?: string;
   solicitanteId?: number;
   responsavelId?: number;
+  categoria?: string;
+  equipamento_id?: number;
 }
 
 export interface ChamadoUpdate {
@@ -362,6 +397,8 @@ export interface ChamadoUpdate {
   prioridade?: string;
   solicitanteId?: number;
   responsavelId?: number;
+  categoria?: string;
+  equipamento_id?: number;
 }
 
 // Interfaces para Comentários
@@ -646,6 +683,17 @@ export const updateUsuario = async (
   return request<Usuario>(`/api/usuarios/${id}`, {
     method: "PUT",
     body: JSON.stringify(data),
+  });
+};
+
+// Nova função: atualizar funções (roles) do usuário
+export const updateUsuarioFuncoes = async (
+  id: number,
+  funcao_ids: number[]
+): Promise<Usuario> => {
+  return request<Usuario>(`/api/usuarios/${id}/funcoes`, {
+    method: "PUT",
+    body: JSON.stringify({ funcao_ids }),
   });
 };
 
@@ -958,6 +1006,49 @@ export const updatePermissao = async (
 
 export const deletePermissao = async (id: number): Promise<void> => {
   return request<void>(`/api/permissoes/${id}`, {
+    method: "DELETE",
+  });
+};
+
+// ===== AVISOS =====
+
+export const getAvisos = async (params?: {
+  skip?: number;
+  limit?: number;
+  ativo?: boolean;
+}): Promise<Aviso[]> => {
+  const searchParams = new URLSearchParams();
+  if (params?.skip !== undefined) searchParams.append('skip', params.skip.toString());
+  if (params?.limit !== undefined) searchParams.append('limit', params.limit.toString());
+  if (params?.ativo !== undefined) searchParams.append('ativo', params.ativo.toString());
+  
+  const url = `/api/avisos${searchParams.toString() ? `?${searchParams.toString()}` : ''}`;
+  return request<Aviso[]>(url);
+};
+
+export const getAviso = async (id: number): Promise<Aviso> => {
+  return request<Aviso>(`/api/avisos/${id}`);
+};
+
+export const createAviso = async (data: AvisoCreate): Promise<Aviso> => {
+  return request<Aviso>("/api/avisos", {
+    method: "POST",
+    body: JSON.stringify(data),
+  });
+};
+
+export const updateAviso = async (
+  id: number,
+  data: AvisoUpdate
+): Promise<Aviso> => {
+  return request<Aviso>(`/api/avisos/${id}`, {
+    method: "PUT",
+    body: JSON.stringify(data),
+  });
+};
+
+export const deleteAviso = async (id: number): Promise<void> => {
+  return request<void>(`/api/avisos/${id}`, {
     method: "DELETE",
   });
 };

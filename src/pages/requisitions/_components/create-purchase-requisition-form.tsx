@@ -28,6 +28,7 @@ import {
   almoxarifadoService,
   type RequisicaoComprasCreate,
 } from "@/services/almoxarifadoService";
+import { API_BASE_URL } from "@/config/api";
 
 interface Departamento {
   id: number;
@@ -68,8 +69,9 @@ export const CreatePurchaseRequisitionForm: React.FC<CreatePurchaseRequisitionFo
 
   const fetchDepartamentos = async () => {
     try {
-      const response = await fetch('/api/departamentos', {
+      const response = await fetch(`${API_BASE_URL}/api/departamentos`, {
         headers: {
+          'Content-Type': 'application/json',
           'Authorization': `Bearer ${localStorage.getItem('auth_token')}`,
         },
       });
@@ -77,6 +79,8 @@ export const CreatePurchaseRequisitionForm: React.FC<CreatePurchaseRequisitionFo
       if (response.ok) {
         const data = await response.json();
         setDepartamentos(data);
+      } else {
+        console.error('Erro ao buscar departamentos:', response.status, response.statusText);
       }
     } catch (error) {
       console.error('Erro ao buscar departamentos:', error);
