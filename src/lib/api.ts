@@ -1,4 +1,4 @@
-import { API_BASE_URL } from '../config/api';
+import { API_BASE_URL } from "../config/api";
 
 // Interfaces para RBAC
 export interface Permissao {
@@ -124,6 +124,8 @@ export interface Pessoa {
   tipo: "COLABORADOR" | "VISITANTE" | "PRESTADOR_SERVICO" | "TERCEIRO";
   documento?: string;
   empresa?: string;
+  tipo_servico?: string;
+  telefone?: string;
   departamento_id?: number;
   departamento?: Departamento;
   ativo: boolean;
@@ -138,6 +140,8 @@ export interface PessoaCreate {
   tipo: "COLABORADOR" | "VISITANTE" | "PRESTADOR_SERVICO" | "TERCEIRO";
   documento?: string;
   empresa?: string;
+  tipo_servico?: string;
+  telefone?: string;
   departamento_id?: number;
 }
 
@@ -147,6 +151,8 @@ export interface PessoaUpdate {
   tipo?: "COLABORADOR" | "VISITANTE" | "PRESTADOR_SERVICO" | "TERCEIRO";
   documento?: string;
   empresa?: string;
+  tipo_servico?: string;
+  telefone?: string;
   departamento_id?: number;
   ativo?: boolean;
 }
@@ -478,31 +484,38 @@ const request = async <T>(
     options.method.toUpperCase() === "DELETE" &&
     typeof window !== "undefined"
   ) {
-    let message = "Tem certeza que deseja excluir este item? Esta ação não poderá ser desfeita.";
+    let message =
+      "Tem certeza que deseja excluir este item? Esta ação não poderá ser desfeita.";
     try {
       const hdrs = headers as Record<string, string>;
-      if (hdrs && typeof hdrs["X-Confirm-Message"] === "string" && hdrs["X-Confirm-Message"].trim().length > 0) {
+      if (
+        hdrs &&
+        typeof hdrs["X-Confirm-Message"] === "string" &&
+        hdrs["X-Confirm-Message"].trim().length > 0
+      ) {
         message = hdrs["X-Confirm-Message"];
       }
     } catch {}
 
     // Usar o modal personalizado se disponível, senão fallback para window.confirm
-    const { getGlobalConfirmFunction } = await import('@/contexts/ConfirmContext');
+    const { getGlobalConfirmFunction } = await import(
+      "@/contexts/ConfirmContext"
+    );
     const globalConfirm = getGlobalConfirmFunction();
-    
+
     let proceed = false;
     if (globalConfirm) {
       proceed = await globalConfirm({
-        title: 'Confirmar exclusão',
+        title: "Confirmar exclusão",
         description: message,
-        confirmText: 'Excluir',
-        cancelText: 'Cancelar',
-        variant: 'destructive'
+        confirmText: "Excluir",
+        cancelText: "Cancelar",
+        variant: "destructive",
       });
     } else if (typeof window.confirm === "function") {
       proceed = window.confirm(message);
     }
-    
+
     if (!proceed) {
       // Cancelar operação de exclusão de forma explícita
       throw new Error("Operação cancelada pelo usuário");
@@ -768,8 +781,9 @@ export const getNotificacoesUsuario = async (
 // ===== AUTENTICAÇÃO =====
 
 // Função para fazer login
-export const login = async (credentials: LoginRequest): Promise<LoginResponse> => {
-  
+export const login = async (
+  credentials: LoginRequest
+): Promise<LoginResponse> => {
   const response = await fetch(`${API_BASE_URL}/api/auth/login`, {
     method: "POST",
     headers: {
@@ -780,18 +794,18 @@ export const login = async (credentials: LoginRequest): Promise<LoginResponse> =
 
   if (!response.ok) {
     const error = await response.json();
-    
+
     // Tratar erros de validação (422)
     if (response.status === 422 && Array.isArray(error.detail)) {
       const validationErrors = error.detail.map((err: any) => {
-        if (err.loc && err.loc.includes('email')) {
+        if (err.loc && err.loc.includes("email")) {
           return "Por favor, insira um endereço de email válido.";
         }
         return err.msg || "Dados inválidos";
       });
       throw new Error(validationErrors[0] || "Dados de entrada inválidos");
     }
-    
+
     throw new Error(error.detail || "Erro ao fazer login");
   }
 
@@ -987,7 +1001,9 @@ export const getPermissao = async (id: number): Promise<Permissao> => {
   return request<Permissao>(`/api/permissoes/${id}`);
 };
 
-export const createPermissao = async (data: PermissaoCreate): Promise<Permissao> => {
+export const createPermissao = async (
+  data: PermissaoCreate
+): Promise<Permissao> => {
   return request<Permissao>("/api/permissoes", {
     method: "POST",
     body: JSON.stringify(data),
@@ -1018,11 +1034,16 @@ export const getAvisos = async (params?: {
   ativo?: boolean;
 }): Promise<Aviso[]> => {
   const searchParams = new URLSearchParams();
-  if (params?.skip !== undefined) searchParams.append('skip', params.skip.toString());
-  if (params?.limit !== undefined) searchParams.append('limit', params.limit.toString());
-  if (params?.ativo !== undefined) searchParams.append('ativo', params.ativo.toString());
-  
-  const url = `/api/avisos${searchParams.toString() ? `?${searchParams.toString()}` : ''}`;
+  if (params?.skip !== undefined)
+    searchParams.append("skip", params.skip.toString());
+  if (params?.limit !== undefined)
+    searchParams.append("limit", params.limit.toString());
+  if (params?.ativo !== undefined)
+    searchParams.append("ativo", params.ativo.toString());
+
+  const url = `/api/avisos${
+    searchParams.toString() ? `?${searchParams.toString()}` : ""
+  }`;
   return request<Aviso[]>(url);
 };
 
@@ -1080,10 +1101,15 @@ export const updateFuncao = async (
   });
 };
 
-export const deleteFuncao = async (id: number, confirmMessage?: string): Promise<void> => {
+export const deleteFuncao = async (
+  id: number,
+  confirmMessage?: string
+): Promise<void> => {
   return request<void>(`/api/funcoes/${id}`, {
     method: "DELETE",
-    headers: confirmMessage ? { "X-Confirm-Message": confirmMessage } : undefined,
+    headers: confirmMessage
+      ? { "X-Confirm-Message": confirmMessage }
+      : undefined,
   });
 };
 

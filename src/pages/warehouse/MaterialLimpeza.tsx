@@ -76,6 +76,10 @@ const MaterialLimpeza = () => {
   const [showCreateDialog, setShowCreateDialog] = useState(false);
   const [showEditDialog, setShowEditDialog] = useState(false);
   const [showMovimentacaoDialog, setShowMovimentacaoDialog] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [filterCategoria, setFilterCategoria] = useState<string | undefined>(undefined);
+  const [filterLowStock, setFilterLowStock] = useState<boolean>(false);
+  const [filterValidade, setFilterValidade] = useState<"todos" | "vencidos" | "vencendo_30">("todos");
   const [selectedMaterialForEdit, setSelectedMaterialForEdit] = useState<Material | null>(
     null
   );
@@ -404,14 +408,89 @@ const MaterialLimpeza = () => {
             </SelectContent>
           </Select>
         </div>
-        <Button variant="outline">
+        <Button variant="outline" onClick={() => setFiltersOpen(true)}>
           <Filter className="h-4 w-4 mr-2" />
           Filtros
         </Button>
       </div>
 
+      {filtersOpen && (
+        <Card className="mt-4 p-4">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div>
+              <p className="text-sm font-medium">Categoria</p>
+              <Select
+                value={filterCategoria || ""}
+                onValueChange={(v) => setFilterCategoria(v === "__ALL__" ? undefined : v)}
+              >
+                <SelectTrigger className="mt-2">
+                  <SelectValue placeholder="Todas" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="__ALL__">Todas</SelectItem>
+                  {Array.from(new Set((materials || []).map((m) => m.categoria).filter(Boolean))).map((cat) => (
+                    <SelectItem key={String(cat)} value={String(cat)}>{String(cat)}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <p className="text-sm font-medium">Estoque</p>
+              <Select
+                value={filterLowStock ? "baixo" : "todos"}
+                onValueChange={(v) => setFilterLowStock(v === "baixo")}
+              >
+                <SelectTrigger className="mt-2">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="todos">Todos</SelectItem>
+                  <SelectItem value="baixo">Apenas baixo</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <p className="text-sm font-medium">Validade</p>
+              <Select
+                value={filterValidade || "todos"}
+                onValueChange={(v) => setFilterValidade(v as any)}
+              >
+                <SelectTrigger className="mt-2">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="todos">Todos</SelectItem>
+                  <SelectItem value="vencidos">Vencidos</SelectItem>
+                  <SelectItem value="vencendo_30">Vencendo em 30 dias</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <div className="flex justify-end gap-2 mt-4">
+            <Button variant="outline" onClick={() => {
+              setFilterCategoria(undefined);
+              setFilterLowStock(false);
+              setFilterValidade("todos");
+              setFiltersOpen(false);
+            }}>Limpar</Button>
+            <Button onClick={() => setFiltersOpen(false)}>Aplicar</Button>
+          </div>
+        </Card>
+      )}
+
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        {filteredMaterials.map((material) => {
+        {filteredMaterials
+          .filter((m) => !filterCategoria || m.categoria === filterCategoria)
+          .filter((m) => !filterLowStock || m.quantidade_atual <= m.quantidade_minima)
+          .filter((m) => {
+            if (filterValidade === "todos") return true;
+            if (!m.data_validade) return false;
+            const dias = differenceInDays(parseISO(m.data_validade), new Date());
+            if (filterValidade === "vencidos") return dias < 0;
+            if (filterValidade === "vencendo_30") return dias >= 0 && dias <= 30;
+            return true;
+          })
+          .map((material) => {
           const validadeStatus = getValidadeStatus(material.data_validade);
           return (
             <Card

@@ -1,6 +1,5 @@
 // Configuração da API Python
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
-
+import { API_BASE_URL } from '@/config/api';
 import { getAuthToken } from '@/lib/api';
 
 export interface Equipment {
@@ -73,11 +72,13 @@ export interface EquipmentMaintenance {
   data_inicio: string;
   data_fim?: string;
   tecnico_responsavel_id?: number;
+  responsavel_pessoa_id?: number;
   custo?: string;
   observacoes?: string;
   criadoEm: string;
   equipamento?: Equipment;
   tecnico_responsavel?: any;
+  responsavel_pessoa?: any;
 }
 
 class InventoryService {
@@ -408,6 +409,7 @@ class InventoryService {
     data_inicio: string;
     data_fim?: string;
     tecnico_responsavel_id?: number;
+    responsavel_pessoa_id?: number;
     custo?: string;
     observacoes?: string;
   }): Promise<EquipmentMaintenance> {
@@ -415,7 +417,10 @@ class InventoryService {
       const response = await fetch(`${API_BASE_URL}/api/equipamentos/${equipmentId}/manutencao`, {
         method: 'POST',
         headers: this.getAuthHeaders(),
-        body: JSON.stringify(maintenance)
+        body: JSON.stringify({
+          ...maintenance,
+          equipamento_id: equipmentId,
+        })
       });
       
       if (!response.ok) {

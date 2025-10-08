@@ -2,7 +2,7 @@ from fastapi import FastAPI, Depends, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from sqlalchemy.orm import Session, joinedload
-from sqlalchemy import func, Numeric, or_
+from sqlalchemy import func, Numeric, or_, inspect, text
 from sqlalchemy.exc import IntegrityError
 import sqlalchemy.exc
 from typing import List, Optional
@@ -57,6 +57,32 @@ app.add_middleware(
 
 # Incluir routers
 app.include_router(email.router, prefix="/api")
+
+# Garantir criação de novas colunas em 'pessoas' na inicialização
+@app.on_event("startup")
+async def ensure_pessoas_extra_columns():
+    try:
+        inspector = inspect(engine)
+        existing_cols = [c['name'] for c in inspector.get_columns('pessoas')]
+        # Criar coluna tipo_servico se não existir
+        if 'tipo_servico' not in existing_cols:
+            try:
+                with engine.begin() as conn:
+                    conn.execute(text("ALTER TABLE pessoas ADD COLUMN tipo_servico VARCHAR(200)"))
+                print("[startup] Coluna pessoas.tipo_servico criada")
+            except Exception as e:
+                print(f"[startup] Falha ao criar coluna tipo_servico: {e}")
+        # Criar coluna telefone se não existir
+        if 'telefone' not in existing_cols:
+            try:
+                with engine.begin() as conn:
+                    conn.execute(text("ALTER TABLE pessoas ADD COLUMN telefone VARCHAR(20)"))
+                print("[startup] Coluna pessoas.telefone criada")
+            except Exception as e:
+                print(f"[startup] Falha ao criar coluna telefone: {e}")
+    except Exception as outer:
+        # Não bloquear startup; apenas logar
+        print(f"[startup] Erro ao verificar/alterar colunas em pessoas: {outer}")
 
 # Funções auxiliares para autenticação
 def verify_password(plain_password, hashed_password):
@@ -1751,9 +1777,11 @@ def create_manutencao_equipamento(
     if not equipamento:
         raise HTTPException(status_code=404, detail="Equipamento não encontrado")
     
+    # Evitar passar equipamento_id duplicado (path param e no payload)
+    manutencao_data = payload.model_dump(exclude={"equipamento_id"})
     manutencao = models.ManutencaoEquipamento(
         equipamento_id=equipamento_id,
-        **payload.model_dump()
+        **manutencao_data
     )
     
     db.add(manutencao)

@@ -17,11 +17,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import {
-  ShoppingCart,
-  DollarSign,
-  AlertTriangle,
-} from "lucide-react";
+import { ShoppingCart, DollarSign, AlertTriangle } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/contexts/AuthContext";
 import {
@@ -41,24 +37,24 @@ interface CreatePurchaseRequisitionFormProps {
   onSuccess?: () => void;
 }
 
-export const CreatePurchaseRequisitionForm: React.FC<CreatePurchaseRequisitionFormProps> = ({
-  open,
-  onOpenChange,
-  onSuccess,
-}) => {
+export const CreatePurchaseRequisitionForm: React.FC<
+  CreatePurchaseRequisitionFormProps
+> = ({ open, onOpenChange, onSuccess }) => {
   const { toast } = useToast();
   const { user } = useAuth();
-  
+
   const [loading, setLoading] = useState(false);
   const [departamentos, setDepartamentos] = useState<Departamento[]>([]);
-  
+
   // Campos do formulário
   const [departamentoId, setDepartamentoId] = useState<number | null>(null);
   const [justificativa, setJustificativa] = useState("");
   const [descricaoMateriais, setDescricaoMateriais] = useState("");
   const [justificativaCompra, setJustificativaCompra] = useState("");
   const [valorEstimado, setValorEstimado] = useState("");
-  const [urgencia, setUrgencia] = useState<"BAIXA" | "NORMAL" | "ALTA" | "URGENTE">("NORMAL");
+  const [urgencia, setUrgencia] = useState<
+    "BAIXA" | "NORMAL" | "ALTA" | "URGENTE"
+  >("NORMAL");
 
   useEffect(() => {
     if (open) {
@@ -71,19 +67,23 @@ export const CreatePurchaseRequisitionForm: React.FC<CreatePurchaseRequisitionFo
     try {
       const response = await fetch(`${API_BASE_URL}/api/departamentos`, {
         headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${localStorage.getItem('auth_token')}`,
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${localStorage.getItem("auth_token")}`,
         },
       });
-      
+
       if (response.ok) {
         const data = await response.json();
         setDepartamentos(data);
       } else {
-        console.error('Erro ao buscar departamentos:', response.status, response.statusText);
+        console.error(
+          "Erro ao buscar departamentos:",
+          response.status,
+          response.statusText
+        );
       }
     } catch (error) {
-      console.error('Erro ao buscar departamentos:', error);
+      console.error("Erro ao buscar departamentos:", error);
     }
   };
 
@@ -106,19 +106,21 @@ export const CreatePurchaseRequisitionForm: React.FC<CreatePurchaseRequisitionFo
       return;
     }
 
-    if (!descricaoMateriais.trim()) {
+    if (descricaoMateriais.trim().length < 10) {
       toast({
         title: "Erro",
-        description: "Descreva os materiais/serviços necessários",
+        description:
+          "A descrição dos materiais/serviços deve ter pelo menos 10 caracteres",
         variant: "destructive",
       });
       return;
     }
 
-    if (!justificativaCompra.trim()) {
+    if (justificativaCompra.trim().length < 10) {
       toast({
         title: "Erro",
-        description: "Informe a justificativa da compra",
+        description:
+          "A justificativa da compra deve ter pelo menos 10 caracteres",
         variant: "destructive",
       });
       return;
@@ -141,6 +143,7 @@ export const CreatePurchaseRequisitionForm: React.FC<CreatePurchaseRequisitionFo
       toast({
         title: "Sucesso",
         description: "Requisição de compras criada com sucesso!",
+        variant: "success",
       });
 
       onOpenChange(false);
@@ -149,7 +152,10 @@ export const CreatePurchaseRequisitionForm: React.FC<CreatePurchaseRequisitionFo
       console.error("Erro ao criar requisição de compras:", error);
       toast({
         title: "Erro",
-        description: error instanceof Error ? error.message : "Erro ao criar requisição de compras",
+        description:
+          error instanceof Error
+            ? error.message
+            : "Erro ao criar requisição de compras",
         variant: "destructive",
       });
     } finally {
@@ -205,7 +211,9 @@ export const CreatePurchaseRequisitionForm: React.FC<CreatePurchaseRequisitionFo
 
           {/* Descrição dos Materiais/Serviços */}
           <div className="space-y-2">
-            <Label htmlFor="descricao_materiais">Descrição dos Materiais/Serviços *</Label>
+            <Label htmlFor="descricao_materiais">
+              Descrição dos Materiais/Serviços *
+            </Label>
             <Textarea
               id="descricao_materiais"
               placeholder="Descreva detalhadamente os materiais ou serviços que precisam ser adquiridos..."
@@ -214,11 +222,22 @@ export const CreatePurchaseRequisitionForm: React.FC<CreatePurchaseRequisitionFo
               rows={4}
               className="resize-none"
             />
+            <p
+              className={`${
+                descricaoMateriais.trim().length < 10
+                  ? "text-red-600"
+                  : "text-muted-foreground"
+              } text-xs`}
+            >
+              Mínimo 10 caracteres • Atual: {descricaoMateriais.trim().length}
+            </p>
           </div>
 
           {/* Justificativa da Compra */}
           <div className="space-y-2">
-            <Label htmlFor="justificativa_compra">Justificativa da Compra *</Label>
+            <Label htmlFor="justificativa_compra">
+              Justificativa da Compra *
+            </Label>
             <Textarea
               id="justificativa_compra"
               placeholder="Explique por que esta compra é necessária, como será utilizada, benefícios esperados..."
@@ -227,6 +246,26 @@ export const CreatePurchaseRequisitionForm: React.FC<CreatePurchaseRequisitionFo
               rows={3}
               className="resize-none"
             />
+            <p
+              className={`${
+                justificativaCompra.trim().length < 10
+                  ? "text-red-600"
+                  : "text-muted-foreground"
+              } text-xs`}
+            >
+              Mínimo 10 caracteres • Atual: {justificativaCompra.trim().length}
+            </p>
+            <div className="space-y-2">
+              <Label htmlFor="justificativa_compra">
+                Fazer Upload de Arquivo
+              </Label>
+              <Input
+                id="upload_arquivo"
+                type="file"
+                accept=".pdf,.docx,.xlsx"
+                className="w-full cursor-pointer"
+              />
+            </div>
           </div>
 
           {/* Valor Estimado e Urgência */}
@@ -249,7 +288,9 @@ export const CreatePurchaseRequisitionForm: React.FC<CreatePurchaseRequisitionFo
               <Label htmlFor="urgencia">Nível de Urgência</Label>
               <Select
                 value={urgencia}
-                onValueChange={(value: "BAIXA" | "NORMAL" | "ALTA" | "URGENTE") => setUrgencia(value)}
+                onValueChange={(
+                  value: "BAIXA" | "NORMAL" | "ALTA" | "URGENTE"
+                ) => setUrgencia(value)}
               >
                 <SelectTrigger>
                   <SelectValue />
@@ -294,10 +335,13 @@ export const CreatePurchaseRequisitionForm: React.FC<CreatePurchaseRequisitionFo
               <div className="flex items-start gap-2">
                 <AlertTriangle className="h-5 w-5 text-red-600 mt-0.5" />
                 <div>
-                  <h4 className="font-medium text-red-800">Requisição Urgente</h4>
+                  <h4 className="font-medium text-red-800">
+                    Requisição Urgente
+                  </h4>
                   <p className="text-sm text-red-700 mt-1">
-                    Esta requisição será marcada como urgente e terá prioridade na análise.
-                    Certifique-se de que a justificativa está bem detalhada.
+                    Esta requisição será marcada como urgente e terá prioridade
+                    na análise. Certifique-se de que a justificativa está bem
+                    detalhada.
                   </p>
                 </div>
               </div>
@@ -311,7 +355,12 @@ export const CreatePurchaseRequisitionForm: React.FC<CreatePurchaseRequisitionFo
           </Button>
           <Button
             onClick={handleSubmit}
-            disabled={loading || !departamentoId || !descricaoMateriais.trim() || !justificativaCompra.trim()}
+            disabled={
+              loading ||
+              !departamentoId ||
+              descricaoMateriais.trim().length < 10 ||
+              justificativaCompra.trim().length < 10
+            }
           >
             {loading ? "Criando..." : "Criar Requisição"}
           </Button>

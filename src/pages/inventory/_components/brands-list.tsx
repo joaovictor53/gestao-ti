@@ -29,7 +29,13 @@ import { Label } from "@/components/ui/label";
 import { Plus, Edit, Trash2, Tag } from "lucide-react";
 import { useMarcas } from "@/hooks/use-marcas";
 import { useModelos } from "@/hooks/use-modelos";
-import { createMarca, updateMarca, deleteMarca } from "@/lib/api";
+import {
+  createMarca,
+  updateMarca,
+  deleteMarca,
+  Marca,
+  Modelo,
+} from "@/lib/api";
 import { toast } from "sonner";
 
 interface BrandsListProps {
@@ -37,18 +43,21 @@ interface BrandsListProps {
   selectedBrandId?: number;
 }
 
-export function BrandsList({ onBrandSelect, selectedBrandId }: BrandsListProps) {
+export function BrandsList({
+  onBrandSelect,
+  selectedBrandId,
+}: BrandsListProps) {
   const { data: marcas = [], refetch: refetchMarcas } = useMarcas(true);
   const { data: modelos = [] } = useModelos(undefined, true);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [isEditOpen, setIsEditOpen] = useState(false);
-  const [editingBrand, setEditingBrand] = useState<any>(null);
+  const [editingBrand, setEditingBrand] = useState<Marca | null>(null);
   const [newBrandName, setNewBrandName] = useState("");
   const [editBrandName, setEditBrandName] = useState("");
 
   const handleCreateBrand = async () => {
     if (!newBrandName.trim()) {
-      toast.error("Nome da marca é obrigatório");
+      toast.error("Nome da marca é obrigatório", {});
       return;
     }
 
@@ -85,10 +94,14 @@ export function BrandsList({ onBrandSelect, selectedBrandId }: BrandsListProps) 
 
   const handleDeleteBrand = async (brandId: number) => {
     // Verificar se a marca tem modelos associados
-    const hasModels = modelos.some(modelo => modelo.marca_id === brandId);
-    
+    const hasModels = modelos.some(
+      (modelo: Modelo) => modelo.marca_id === brandId
+    );
+
     if (hasModels) {
-      toast.error("Não é possível excluir uma marca que possui modelos associados");
+      toast.error(
+        "Não é possível excluir uma marca que possui modelos associados"
+      );
       return;
     }
 
@@ -102,14 +115,14 @@ export function BrandsList({ onBrandSelect, selectedBrandId }: BrandsListProps) 
     }
   };
 
-  const openEditDialog = (brand: any) => {
+  const openEditDialog = (brand: Marca) => {
     setEditingBrand(brand);
     setEditBrandName(brand.nome);
     setIsEditOpen(true);
   };
 
   const getModelCount = (brandId: number) => {
-    return modelos.filter(modelo => modelo.marca_id === brandId).length;
+    return modelos.filter((modelo) => modelo.marca_id === brandId).length;
   };
 
   return (
@@ -146,7 +159,10 @@ export function BrandsList({ onBrandSelect, selectedBrandId }: BrandsListProps) 
                 </div>
               </div>
               <DialogFooter>
-                <Button variant="outline" onClick={() => setIsCreateOpen(false)}>
+                <Button
+                  variant="outline"
+                  onClick={() => setIsCreateOpen(false)}
+                >
                   Cancelar
                 </Button>
                 <Button onClick={handleCreateBrand}>Criar Marca</Button>
@@ -166,7 +182,9 @@ export function BrandsList({ onBrandSelect, selectedBrandId }: BrandsListProps) 
               <div
                 key={marca.id}
                 className={`flex items-center justify-between p-3 border rounded-lg hover:bg-accent/50 transition-colors cursor-pointer ${
-                  selectedBrandId === marca.id ? 'border-primary bg-primary/5' : ''
+                  selectedBrandId === marca.id
+                    ? "border-primary bg-primary/5"
+                    : ""
                 }`}
                 onClick={() => onBrandSelect?.(marca.id)}
               >
@@ -182,9 +200,7 @@ export function BrandsList({ onBrandSelect, selectedBrandId }: BrandsListProps) 
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
-                  <Badge variant="secondary">
-                    {getModelCount(marca.id)}
-                  </Badge>
+                  <Badge variant="secondary">{getModelCount(marca.id)}</Badge>
                   <Button
                     variant="ghost"
                     size="sm"

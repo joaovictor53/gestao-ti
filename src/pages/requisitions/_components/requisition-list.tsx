@@ -1,5 +1,12 @@
 import React, { useState } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -145,69 +152,72 @@ export const RequisitionList: React.FC<RequisitionListProps> = ({
           </p>
         </div>
       ) : (
-        <div className="space-y-3">
-          {filteredRequisitions.map((requisition) => (
-            <Card
-              key={requisition.id}
-              className="hover:shadow-md transition-shadow"
-            >
-              <CardContent className="p-4">
-                <div className="flex items-start justify-between">
-                  <div className="flex-1">
-                    <div className="flex items-center gap-3 mb-2">
-                      <span className="font-medium text-blue-600">
-                        #{requisition.id}
-                      </span>
+        <div className="rounded-md border">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead className="w-[60px]">ID</TableHead>
+                <TableHead>Tipo</TableHead>
+                <TableHead>Departamento</TableHead>
+                <TableHead>Solicitante</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead className="text-center">Urgência</TableHead>
+                <TableHead className="text-center">Itens</TableHead>
+                <TableHead>Criado em</TableHead>
+                <TableHead className="w-[120px] text-right">Ações</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {filteredRequisitions.map((requisition) => {
+                const tipoLabel =
+                  requisition.tipo === "COMPRAS" ? "Compras" : "Material";
+                const descricao =
+                  requisition.descricao_materiais ||
+                  requisition.justificativa_compra ||
+                  requisition.justificativa ||
+                  "";
+                const itensCount = requisition.itens?.length || 0;
+                const criadoEmFmt = format(
+                  new Date(requisition.criadoEm),
+                  "dd/MM/yyyy HH:mm",
+                  { locale: ptBR }
+                );
+                return (
+                  <TableRow key={requisition.id} className="align-top">
+                    <TableCell className="py-4 font-medium text-blue-600">
+                      #{requisition.id}
+                    </TableCell>
+                    <TableCell className="py-4">{tipoLabel}</TableCell>
+                    <TableCell className="py-4">
+                      {requisition.departamento?.nome || "N/A"}
+                    </TableCell>
+                    <TableCell className="py-4">
+                      {requisition.solicitante?.nome || "N/A"}
+                    </TableCell>
+                    <TableCell className="py-4">
                       {getStatusBadge(requisition.status)}
-                      <span className="text-sm text-muted-foreground">
-                        {requisition.itens?.length || 0}{" "}
-                        {requisition.itens?.length === 1 ? "item" : "itens"}
-                      </span>
-                    </div>
-
-                    <div className="space-y-1 text-sm text-muted-foreground">
-                      <div className="flex items-center gap-2">
-                        <User className="h-4 w-4" />
-                        <span>
-                          Solicitante: {requisition.solicitante?.nome || "N/A"}
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <Calendar className="h-4 w-4" />
-                        <span>
-                          Criada em:{" "}
-                          {format(
-                            new Date(requisition.criadoEm),
-                            "dd/MM/yyyy HH:mm",
-                            { locale: ptBR }
-                          )}
-                        </span>
-                      </div>
-                      {requisition.justificativa && (
-                        <div className="flex items-start gap-2">
-                          <FileText className="h-4 w-4 mt-0.5" />
-                          <span className="line-clamp-2">
-                            {requisition.justificativa}
-                          </span>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-2 ml-4">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => handleViewDetails(requisition)}
-                    >
-                      <Eye className="h-4 w-4 mr-1" />
-                      Detalhes
-                    </Button>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          ))}
+                    </TableCell>
+                    <TableCell className="py-4 text-center">
+                      {requisition.urgencia || "-"}
+                    </TableCell>
+                    <TableCell className="py-4 text-center">
+                      {itensCount}
+                    </TableCell>
+                    <TableCell className="py-4">{criadoEmFmt}</TableCell>
+                    <TableCell className="py-4 text-right">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => handleViewDetails(requisition)}
+                      >
+                        <Eye className="h-4 w-4 mr-1" />
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
         </div>
       )}
 

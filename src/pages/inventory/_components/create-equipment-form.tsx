@@ -164,8 +164,17 @@ export function CreateEquipmentForm({
                 <SelectContent>
                   <SelectItem value="DESKTOP">Computador (Desktop)</SelectItem>
                   <SelectItem value="NOTEBOOK">Notebook</SelectItem>
+                  <SelectItem value="MINI_PC">Mini PC</SelectItem>
                   <SelectItem value="IMPRESSORA">Impressora</SelectItem>
                   <SelectItem value="MONITOR">Monitor</SelectItem>
+                  <SelectItem value="PROJETOR">Projetor</SelectItem>
+                  <SelectItem value="TELEFONE">Telefone</SelectItem>
+                  <SelectItem value="ESTABILIZADOR">Estabilizador</SelectItem>
+                  <SelectItem value="NOBREAK">Nobreak</SelectItem>
+                  <SelectItem value="SWITCH">Switch</SelectItem>
+                  <SelectItem value="MODEM">Modem</SelectItem>
+                  <SelectItem value="ACCESS_POINT">Acces Point</SelectItem>
+                  <SelectItem value="ROUTER">Roteador</SelectItem>
                   <SelectItem value="SERVIDOR">Servidor</SelectItem>
                   <SelectItem value="OUTRO">Outros</SelectItem>
                 </SelectContent>
@@ -284,7 +293,9 @@ export function CreateEquipmentForm({
                     }));
                     return;
                   }
-                  const selectedUser = usuarios.find((u) => u.id.toString() === value);
+                  const selectedUser = usuarios.find(
+                    (u) => u.id.toString() === value
+                  );
                   setFormData((prev) => ({
                     ...prev,
                     user: selectedUser?.nome || "",

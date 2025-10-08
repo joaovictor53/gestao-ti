@@ -11,6 +11,10 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
   Monitor,
@@ -65,6 +69,20 @@ export default function InventoryPage() {
   const [searchTerm, setSearchTerm] = useState("");
   const [activeTab, setActiveTab] = useState("equipments");
   const [selectedBrandId, setSelectedBrandId] = useState<number | undefined>();
+  const [filtersOpen, setFiltersOpen] = useState(false);
+
+  // Estados de filtros
+  const [equipmentFilters, setEquipmentFilters] = useState<{
+    tipo?: string;
+    status?: string;
+    localizacao?: string;
+  }>({});
+
+  const [supplyFilters, setSupplyFilters] = useState<{
+    tipo?: string;
+    localizacao?: string;
+    lowStock?: boolean;
+  }>({});
 
   // Usar os novos hooks do React Query
   const {
@@ -81,23 +99,45 @@ export default function InventoryPage() {
   } = useSupplies();
 
   // Filtragem agora acontece diretamente nos dados do useQuery
-  const filteredEquipments = equipments.filter(
-    (equipment) =>
+  const filteredEquipments = equipments
+    .filter((equipment) =>
       equipment.nome.toLowerCase().includes(searchTerm.toLowerCase()) ||
       equipment.tipo.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      (equipment.marca &&
-        equipment.marca.toLowerCase().includes(searchTerm.toLowerCase())) ||
-      (equipment.localizacao &&
-        equipment.localizacao.toLowerCase().includes(searchTerm.toLowerCase()))
-  );
+      (equipment.marca && equipment.marca.toLowerCase().includes(searchTerm.toLowerCase())) ||
+      (equipment.localizacao && equipment.localizacao.toLowerCase().includes(searchTerm.toLowerCase()))
+    )
+    .filter((equipment) => {
+      // Aplicar filtros de equipamentos (ignorando seletor de "Todos/ Todas")
+      const matchTipo = equipmentFilters.tipo && equipmentFilters.tipo !== '__ALL__'
+        ? equipment.tipo.toLowerCase() === equipmentFilters.tipo.toLowerCase()
+        : true;
+      const matchStatus = equipmentFilters.status && equipmentFilters.status !== '__ALL__'
+        ? equipment.status.toLowerCase() === equipmentFilters.status.toLowerCase()
+        : true;
+      const matchLocal = equipmentFilters.localizacao && equipmentFilters.localizacao !== '__ALL__'
+        ? (equipment.localizacao || '').toLowerCase() === equipmentFilters.localizacao.toLowerCase()
+        : true;
+      return matchTipo && matchStatus && matchLocal;
+    });
 
   // Filtragem de suprimentos usando os campos corretos da API
-  const filteredSupplies = supplies.filter((supply) =>
-    supply.nome.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    supply.tipo.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    (supply.marca && supply.marca.toLowerCase().includes(searchTerm.toLowerCase())) ||
-    (supply.localizacao && supply.localizacao.toLowerCase().includes(searchTerm.toLowerCase()))
-  );
+  const filteredSupplies = supplies
+    .filter((supply) =>
+      supply.nome.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      supply.tipo.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (supply.marca && supply.marca.toLowerCase().includes(searchTerm.toLowerCase())) ||
+      (supply.localizacao && supply.localizacao.toLowerCase().includes(searchTerm.toLowerCase()))
+    )
+    .filter((supply) => {
+      const matchTipo = supplyFilters.tipo && supplyFilters.tipo !== '__ALL__'
+        ? supply.tipo.toLowerCase() === supplyFilters.tipo.toLowerCase()
+        : true;
+      const matchLocal = supplyFilters.localizacao && supplyFilters.localizacao !== '__ALL__'
+        ? (supply.localizacao || '').toLowerCase() === supplyFilters.localizacao.toLowerCase()
+        : true;
+      const matchLow = supplyFilters.lowStock ? supply.quantidade_atual <= supply.quantidade_minima : true;
+      return matchTipo && matchLocal && matchLow;
+    });
 
   // Converter suprimentos para o formato legado
   const adaptedSupplies = filteredSupplies.map(adaptSupplyToLegacy);
@@ -153,7 +193,7 @@ export default function InventoryPage() {
               />
             </div>
             <div className="flex gap-2">
-              <Button variant="outline" size="sm">
+              <Button variant="outline" size="sm" onClick={() => setFiltersOpen(true)}>
                 <Filter className="h-4 w-4 mr-2" />
                 Filtros
               </Button>
@@ -189,7 +229,7 @@ export default function InventoryPage() {
               />
             </div>
             <div className="flex gap-2">
-              <Button variant="outline" size="sm">
+              <Button variant="outline" size="sm" onClick={() => setFiltersOpen(true)}>
                 <Filter className="h-4 w-4 mr-2" />
                 Filtros
               </Button>
@@ -222,6 +262,133 @@ export default function InventoryPage() {
           </div>
         </TabsContent>
       </Tabs>
+
+      {/* Modal de Filtros */}
+      <Dialog open={filtersOpen} onOpenChange={setFiltersOpen}>
+        <DialogContent className="sm:max-w-[520px]">
+          <DialogHeader>
+            <DialogTitle>Filtros de {activeTab === 'equipments' ? 'Equipamentos' : activeTab === 'supplies' ? 'Suprimentos' : 'Inventário'}</DialogTitle>
+          </DialogHeader>
+
+          {activeTab === 'equipments' && (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <Label>Tipo</Label>
+                <Select
+                  value={equipmentFilters.tipo || ''}
+                  onValueChange={(v) => setEquipmentFilters((prev) => ({ ...prev, tipo: v === '__ALL__' ? '__ALL__' : v }))}
+                >
+                  <SelectTrigger className="mt-2">
+                    <SelectValue placeholder="Todos" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="__ALL__">Todos</SelectItem>
+                    {Array.from(new Set(
+                      equipments.map((e) => e.tipo).filter(Boolean)
+                    )).map((tipo) => (
+                      <SelectItem key={String(tipo)} value={String(tipo)}>{String(tipo)}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <Label>Status</Label>
+                <Select
+                  value={equipmentFilters.status || ''}
+                  onValueChange={(v) => setEquipmentFilters((prev) => ({ ...prev, status: v === '__ALL__' ? '__ALL__' : v }))}
+                >
+                  <SelectTrigger className="mt-2">
+                    <SelectValue placeholder="Todos" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="__ALL__">Todos</SelectItem>
+                    {Array.from(new Set(
+                      equipments.map((e) => e.status).filter(Boolean)
+                    )).map((status) => (
+                      <SelectItem key={String(status)} value={String(status)}>{String(status)}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="md:col-span-2">
+                <Label>Localização</Label>
+                <Select
+                  value={equipmentFilters.localizacao || ''}
+                  onValueChange={(v) => setEquipmentFilters((prev) => ({ ...prev, localizacao: v === '__ALL__' ? '__ALL__' : v }))}
+                >
+                  <SelectTrigger className="mt-2">
+                    <SelectValue placeholder="Todas" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="__ALL__">Todas</SelectItem>
+                    {Array.from(new Set(equipments.map((e) => e.localizacao).filter(Boolean))).map((loc) => (
+                      <SelectItem key={loc as string} value={loc as string}>{loc as string}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+          )}
+
+          {activeTab === 'supplies' && (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <Label>Tipo</Label>
+                <Select
+                  value={supplyFilters.tipo || ''}
+                  onValueChange={(v) => setSupplyFilters((prev) => ({ ...prev, tipo: v === '__ALL__' ? '__ALL__' : v }))}
+                >
+                  <SelectTrigger className="mt-2">
+                    <SelectValue placeholder="Todos" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="__ALL__">Todos</SelectItem>
+                    {Array.from(new Set(
+                      supplies.map((s) => s.tipo).filter(Boolean)
+                    )).map((tipo) => (
+                      <SelectItem key={String(tipo)} value={String(tipo)}>{String(tipo)}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <Label>Localização</Label>
+                <Select
+                  value={supplyFilters.localizacao || ''}
+                  onValueChange={(v) => setSupplyFilters((prev) => ({ ...prev, localizacao: v === '__ALL__' ? '__ALL__' : v }))}
+                >
+                  <SelectTrigger className="mt-2">
+                    <SelectValue placeholder="Todas" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="__ALL__">Todas</SelectItem>
+                    {Array.from(new Set(supplies.map((s) => s.localizacao).filter(Boolean))).map((loc) => (
+                      <SelectItem key={loc as string} value={loc as string}>{loc as string}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="flex items-center gap-3 md:col-span-2 mt-2">
+                <Checkbox
+                  id="low-stock"
+                  checked={!!supplyFilters.lowStock}
+                  onCheckedChange={(checked) => setSupplyFilters((prev) => ({ ...prev, lowStock: !!checked }))}
+                />
+                <Label htmlFor="low-stock">Mostrar apenas estoque baixo</Label>
+              </div>
+            </div>
+          )}
+
+          <DialogFooter className="mt-4">
+            <Button variant="outline" onClick={() => {
+              if (activeTab === 'equipments') setEquipmentFilters({});
+              if (activeTab === 'supplies') setSupplyFilters({});
+              setFiltersOpen(false);
+            }}>Limpar</Button>
+            <Button onClick={() => setFiltersOpen(false)}>Aplicar</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

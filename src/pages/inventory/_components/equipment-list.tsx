@@ -1,12 +1,21 @@
 "use client";
 
+import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Monitor, Edit, Trash2, AlertTriangle, Clock } from "lucide-react";
+import {
+  Monitor,
+  Edit,
+  Trash2,
+  AlertTriangle,
+  Clock,
+  Wrench,
+} from "lucide-react";
 import type { Equipment } from "@/lib/api"; // Usar o tipo da api.ts
 import { EquipmentDetailsModal } from "./equipment-details-modal";
 import { EditEquipmentForm } from "./edit-equipment-form";
 import { DeleteEquipmentDialog } from "./delete-equipment-dialog";
+import { CreateMaintenanceModal } from "@/pages/inventory/_components/create-maintenance-modal";
 
 interface EquipmentListProps {
   equipment: Equipment[];
@@ -14,12 +23,44 @@ interface EquipmentListProps {
 }
 
 export function EquipmentList({ equipment, onRefresh }: EquipmentListProps) {
+  const [selectedEquipment, setSelectedEquipment] = useState<Equipment | null>(
+    null
+  );
+  const [maintenanceModalOpen, setMaintenanceModalOpen] = useState(false);
+
   const getStatusColor = (status: string) => {
-    // ... (função getStatusColor continua igual)
+    switch (status) {
+      case "ATIVO":
+        return "bg-green-100 text-green-800 hover:bg-green-200";
+      case "INATIVO":
+        return "bg-gray-100 text-gray-800 hover:bg-gray-200";
+      case "MANUTENCAO":
+        return "bg-yellow-100 text-yellow-800 hover:bg-yellow-200";
+      case "DESCARTADO":
+        return "bg-red-100 text-red-800 hover:bg-red-200";
+      default:
+        return "bg-gray-100 text-gray-800 hover:bg-gray-200";
+    }
   };
 
   const getStatusLabel = (status: string) => {
-    // ... (função getStatusLabel continua igual)
+    switch (status) {
+      case "ATIVO":
+        return "Ativo";
+      case "INATIVO":
+        return "Inativo";
+      case "MANUTENCAO":
+        return "Em Manutenção";
+      case "DESCARTADO":
+        return "Descartado";
+      default:
+        return status;
+    }
+  };
+
+  const handleMaintenanceClick = (equipment: Equipment) => {
+    setSelectedEquipment(equipment);
+    setMaintenanceModalOpen(true);
   };
 
   return (
@@ -69,6 +110,15 @@ export function EquipmentList({ equipment, onRefresh }: EquipmentListProps) {
               </Badge>
               <div className="flex items-center gap-1 ml-2">
                 <EquipmentDetailsModal equipment={item as any} />
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => handleMaintenanceClick(item)}
+                  title="Adicionar Manutenção"
+                  className="text-orange-600 hover:text-orange-700 hover:bg-orange-50"
+                >
+                  <Wrench className="h-4 w-4" />
+                </Button>
                 <EditEquipmentForm
                   equipment={item as any}
                   onSuccess={onRefresh}
@@ -92,6 +142,23 @@ export function EquipmentList({ equipment, onRefresh }: EquipmentListProps) {
           </div>
         </div>
       ))}
+
+      {/* Modal de Manutenção */}
+      {selectedEquipment && (
+        <CreateMaintenanceModal
+          equipment={selectedEquipment}
+          open={maintenanceModalOpen}
+          onOpenChange={(open) => {
+            setMaintenanceModalOpen(open);
+            if (!open) {
+              setSelectedEquipment(null);
+            }
+            if (onRefresh) {
+              onRefresh();
+            }
+          }}
+        />
+      )}
     </div>
   );
 }

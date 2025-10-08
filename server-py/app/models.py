@@ -52,6 +52,9 @@ class Pessoa(Base):
     tipo = Column(Enum(TipoPessoaEnum), nullable=False, default=TipoPessoaEnum.COLABORADOR)
     documento = Column(String(50), nullable=True)
     empresa = Column(String(200), nullable=True)
+    # Novos campos para prestadores de serviço
+    tipo_servico = Column(String(200), nullable=True)
+    telefone = Column(String(20), nullable=True)
     departamento_id = Column(Integer, ForeignKey("departamentos.id"), nullable=True)
     ativo = Column(Boolean, default=True)
     criadoEm = Column(DateTime(timezone=True), nullable=False, server_default=func.now())

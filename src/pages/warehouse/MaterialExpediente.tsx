@@ -76,7 +76,12 @@ const MaterialExpediente = () => {
   const [showCreateDialog, setShowCreateDialog] = useState(false);
   const [showEditDialog, setShowEditDialog] = useState(false);
   const [showMovimentacaoDialog, setShowMovimentacaoDialog] = useState(false);
-  const [selectedMaterialForEdit, setSelectedMaterialForEdit] = useState<Material | null>(null);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [filterCategoria, setFilterCategoria] = useState<string | undefined>(undefined);
+  const [filterLowStock, setFilterLowStock] = useState<boolean>(false);
+  const [filterValidade, setFilterValidade] = useState<"todos" | "vencidos" | "vencendo_30">("todos");
+  const [selectedMaterialForEdit, setSelectedMaterialForEdit] =
+    useState<Material | null>(null);
   const [formData, setFormData] = useState({
     nome: "",
     descricao: "",
@@ -142,8 +147,12 @@ const MaterialExpediente = () => {
         ...formData,
         unidade_medida: formData.unidade_medida?.trim(),
         descricao: formData.descricao?.trim() || null,
-        valor_unitario: formData.valor_unitario?.trim() ? formData.valor_unitario.trim() : null,
-        codigo_interno: formData.codigo_interno?.trim() ? formData.codigo_interno.trim() : null,
+        valor_unitario: formData.valor_unitario?.trim()
+          ? formData.valor_unitario.trim()
+          : null,
+        codigo_interno: formData.codigo_interno?.trim()
+          ? formData.codigo_interno.trim()
+          : null,
         data_validade: formData.data_validade || null,
         categoria: "MATERIAL_EXPEDIENTE",
       });
@@ -168,15 +177,22 @@ const MaterialExpediente = () => {
     e.preventDefault();
     if (!selectedMaterialForEdit) return;
     try {
-      await api.put(`/api/almoxarifado/materiais/${selectedMaterialForEdit.id}`, {
-        ...formData,
-        unidade_medida: formData.unidade_medida?.trim(),
-        descricao: formData.descricao?.trim() || null,
-        valor_unitario: formData.valor_unitario?.trim() ? formData.valor_unitario.trim() : null,
-        codigo_interno: formData.codigo_interno?.trim() ? formData.codigo_interno.trim() : null,
-        data_validade: formData.data_validade || null,
-        categoria: "MATERIAL_EXPEDIENTE",
-      });
+      await api.put(
+        `/api/almoxarifado/materiais/${selectedMaterialForEdit.id}`,
+        {
+          ...formData,
+          unidade_medida: formData.unidade_medida?.trim(),
+          descricao: formData.descricao?.trim() || null,
+          valor_unitario: formData.valor_unitario?.trim()
+            ? formData.valor_unitario.trim()
+            : null,
+          codigo_interno: formData.codigo_interno?.trim()
+            ? formData.codigo_interno.trim()
+            : null,
+          data_validade: formData.data_validade || null,
+          categoria: "MATERIAL_EXPEDIENTE",
+        }
+      );
       toast({
         title: "Sucesso",
         description: "Material atualizado com sucesso",
@@ -187,7 +203,8 @@ const MaterialExpediente = () => {
     } catch (error: any) {
       toast({
         title: "Erro",
-        description: error.response?.data?.detail || "Erro ao atualizar material",
+        description:
+          error.response?.data?.detail || "Erro ao atualizar material",
         variant: "destructive",
       });
     }
@@ -212,25 +229,31 @@ const MaterialExpediente = () => {
     } catch (error: any) {
       toast({
         title: "Erro",
-        description: error.response?.data?.detail || "Erro ao registrar movimentação",
+        description:
+          error.response?.data?.detail || "Erro ao registrar movimentação",
         variant: "destructive",
       });
     }
   };
 
   const handleDeleteMaterial = async (material: Material) => {
-     try {
-      await api.delete(`/api/almoxarifado/materiais/${material.id}`, { headers: { 'X-Confirm-Message': 'Tem certeza que deseja remover este material? Esta ação não poderá ser desfeita.' } });
-       toast({ title: "Sucesso", description: "Material removido com sucesso" });
-       loadMaterials();
-     } catch (error: any) {
-       toast({
-         title: "Erro",
-         description: error.response?.data?.detail || "Erro ao remover material",
-         variant: "destructive",
-       });
-     }
-   };
+    try {
+      await api.delete(`/api/almoxarifado/materiais/${material.id}`, {
+        headers: {
+          "X-Confirm-Message":
+            "Tem certeza que deseja remover este material? Esta ação não poderá ser desfeita.",
+        },
+      });
+      toast({ title: "Sucesso", description: "Material removido com sucesso" });
+      loadMaterials();
+    } catch (error: any) {
+      toast({
+        title: "Erro",
+        description: error.response?.data?.detail || "Erro ao remover material",
+        variant: "destructive",
+      });
+    }
+  };
 
   const resetForm = () => {
     setFormData({
@@ -312,7 +335,6 @@ const MaterialExpediente = () => {
       </div>
     );
   }
-
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -333,7 +355,9 @@ const MaterialExpediente = () => {
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total de Materiais</CardTitle>
+            <CardTitle className="text-sm font-medium">
+              Total de Materiais
+            </CardTitle>
             <Package className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
@@ -364,7 +388,8 @@ const MaterialExpediente = () => {
               {materials
                 .reduce(
                   (acc, m) =>
-                    acc + parseFloat(m.valor_unitario || "0") * m.quantidade_atual,
+                    acc +
+                    parseFloat(m.valor_unitario || "0") * m.quantidade_atual,
                   0
                 )
                 .toFixed(2)}
@@ -374,15 +399,20 @@ const MaterialExpediente = () => {
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Movimentações Hoje</CardTitle>
+            <CardTitle className="text-sm font-medium">
+              Movimentações Hoje
+            </CardTitle>
             <TrendingDown className="h-4 w-4 text-blue-500" />
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">
-              {movimentacoes.filter(
-                (m) =>
-                  new Date(m.criadoEm).toDateString() === new Date().toDateString()
-              ).length}
+              {
+                movimentacoes.filter(
+                  (m) =>
+                    new Date(m.criadoEm).toDateString() ===
+                    new Date().toDateString()
+                ).length
+              }
             </div>
           </CardContent>
         </Card>
@@ -405,95 +435,202 @@ const MaterialExpediente = () => {
             </SelectContent>
           </Select>
         </div>
-        <Button variant="outline">
+        <Button variant="outline" onClick={() => setFiltersOpen(true)}>
           <Filter className="h-4 w-4 mr-2" />
           Filtros
         </Button>
       </div>
 
+      {filtersOpen && (
+        <Card className="mt-4 p-4">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div>
+              <p className="text-sm font-medium">Categoria</p>
+              <Select
+                value={filterCategoria || ""}
+                onValueChange={(v) =>
+                  setFilterCategoria(v === "__ALL__" ? undefined : v)
+                }
+              >
+                <SelectTrigger className="mt-2">
+                  <SelectValue placeholder="Todas" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="__ALL__">Todas</SelectItem>
+                  {Array.from(
+                    new Set(
+                      (materials || []).map((m) => m.categoria).filter(Boolean)
+                    )
+                  ).map((cat) => (
+                    <SelectItem key={String(cat)} value={String(cat)}>
+                      {String(cat)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <p className="text-sm font-medium">Estoque</p>
+              <Select
+                value={filterLowStock ? "baixo" : "todos"}
+                onValueChange={(v) => setFilterLowStock(v === "baixo")}
+              >
+                <SelectTrigger className="mt-2">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="todos">Todos</SelectItem>
+                  <SelectItem value="baixo">Apenas baixo</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <p className="text-sm font-medium">Validade</p>
+              <Select
+                value={filterValidade || "todos"}
+                onValueChange={(v) => setFilterValidade(v as any)}
+              >
+                <SelectTrigger className="mt-2">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="todos">Todos</SelectItem>
+                  <SelectItem value="vencidos">Vencidos</SelectItem>
+                  <SelectItem value="vencendo_30">
+                    Vencendo em 30 dias
+                  </SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <div className="flex justify-end gap-2 mt-4">
+            <Button
+              variant="outline"
+              onClick={() => {
+                setFilterCategoria(undefined);
+                setFilterLowStock(false);
+                setFilterValidade("todos");
+                setFiltersOpen(false);
+              }}
+            >
+              Limpar
+            </Button>
+            <Button onClick={() => setFiltersOpen(false)}>Aplicar</Button>
+          </div>
+        </Card>
+      )}
+
       {/* Materials Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        {filteredMaterials.map((material) => {
-          const validadeStatus = getValidadeStatus(material.data_validade);
-          return (
-            <Card key={material.id} className="hover:shadow-md transition-shadow">
-              <CardHeader>
-                <div className="flex justify-between items-start">
-                  <div>
-                    <CardTitle className="text-lg">{material.nome}</CardTitle>
-                    <p className="text-sm text-muted-foreground">
-                      {material.codigo_interno}
-                    </p>
+        {filteredMaterials
+          .filter((m) => !filterCategoria || m.categoria === filterCategoria)
+          .filter((m) => !filterLowStock || m.quantidade_atual <= m.quantidade_minima)
+          .filter((m) => {
+            if (filterValidade === "todos") return true;
+            if (!m.data_validade) return false;
+            const dias = differenceInDays(parseISO(m.data_validade), new Date());
+            if (filterValidade === "vencidos") return dias < 0;
+            if (filterValidade === "vencendo_30") return dias >= 0 && dias <= 30;
+            return true;
+          })
+          .map((material) => {
+            const validadeStatus = getValidadeStatus(material.data_validade);
+            return (
+              <Card
+                key={material.id}
+                className="hover:shadow-md transition-shadow"
+              >
+                <CardHeader>
+                  <div className="flex justify-between items-start">
+                    <div>
+                      <CardTitle className="text-lg">{material.nome}</CardTitle>
+                      <p className="text-sm text-muted-foreground">
+                        {material.codigo_interno}
+                      </p>
+                    </div>
+                    <Badge
+                      variant={
+                        material.quantidade_atual <= material.quantidade_minima
+                          ? "destructive"
+                          : "default"
+                      }
+                    >
+                      {material.quantidade_atual <= material.quantidade_minima
+                        ? "Baixo"
+                        : "Normal"}
+                    </Badge>
                   </div>
-                  <Badge
-                    variant={
-                      material.quantidade_atual <= material.quantidade_minima
-                        ? "destructive"
-                        : "default"
-                    }
-                  >
-                    {material.quantidade_atual <= material.quantidade_minima
-                      ? "Baixo"
-                      : "Normal"}
-                  </Badge>
-                </div>
-                {validadeStatus && (
-                  <div className={`flex items-center gap-2 p-2 rounded-md text-xs ${validadeStatus.color}`}>
-                    <CalendarClock className={`h-4 w-4 ${validadeStatus.iconColor}`} />
-                    {validadeStatus.label}
-                  </div>
-                )}
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-2">
-                  <div className="flex justify-between">
-                    <span className="text-sm text-muted-foreground">Estoque:</span>
-                    <span>{material.quantidade_atual} {material.unidade_medida}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-sm text-muted-foreground">Mínimo:</span>
-                    <span>{material.quantidade_minima} {material.unidade_medida}</span>
-                  </div>
-                  {material.valor_unitario && (
-                    <div className="flex justify-between">
-                      <span className="text-sm text-muted-foreground">Valor Unit.:</span>
-                      <span>R$ {material.valor_unitario}</span>
+                  {validadeStatus && (
+                    <div
+                      className={`flex items-center gap-2 p-2 rounded-md text-xs ${validadeStatus.color}`}
+                    >
+                      <CalendarClock
+                        className={`h-4 w-4 ${validadeStatus.iconColor}`}
+                      />
+                      {validadeStatus.label}
                     </div>
                   )}
-                </div>
-                <div className="flex gap-2 mt-4">
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => openMovimentacaoDialog(material)}
-                    className="flex-1"
-                  >
-                    <Package className="h-3 w-3 mr-1" />
-                    Movimentar
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => openEditDialog(material)}
-                    className="flex-1"
-                  >
-                    <Edit className="h-3 w-3 mr-1" />
-                    Editar
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => handleDeleteMaterial(material)}
-                    className="flex-1"
-                  >
-                    <Trash2 className="h-3 w-3 mr-1" />
-                    Remover
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
-          );
-        })}
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-2">
+                    <div className="flex justify-between">
+                      <span className="text-sm text-muted-foreground">
+                        Estoque:
+                      </span>
+                      <span>
+                        {material.quantidade_atual} {material.unidade_medida}
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-sm text-muted-foreground">
+                        Mínimo:
+                      </span>
+                      <span>
+                        {material.quantidade_minima} {material.unidade_medida}
+                      </span>
+                    </div>
+                    {material.valor_unitario && (
+                      <div className="flex justify-between">
+                        <span className="text-sm text-muted-foreground">
+                          Valor Unit.:
+                        </span>
+                        <span>R$ {material.valor_unitario}</span>
+                      </div>
+                    )}
+                  </div>
+                  <div className="flex gap-2 mt-4">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => openMovimentacaoDialog(material)}
+                      className="flex-1"
+                    >
+                      <Package className="h-3 w-3 mr-1" />
+                      Movimentar
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => openEditDialog(material)}
+                      className="flex-1"
+                    >
+                      <Edit className="h-3 w-3 mr-1" />
+                      Editar
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => handleDeleteMaterial(material)}
+                      className="flex-1"
+                    >
+                      <Trash2 className="h-3 w-3 mr-1" />
+                      Remover
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+            );
+          })}
       </div>
 
       {/* Create Material Dialog */}
@@ -520,7 +657,10 @@ const MaterialExpediente = () => {
                 id="descricao"
                 value={formData.descricao}
                 onChange={(e) =>
-                  setFormData((prev) => ({ ...prev, descricao: e.target.value }))
+                  setFormData((prev) => ({
+                    ...prev,
+                    descricao: e.target.value,
+                  }))
                 }
                 rows={2}
               />
@@ -666,7 +806,10 @@ const MaterialExpediente = () => {
                 id="descricao"
                 value={formData.descricao}
                 onChange={(e) =>
-                  setFormData((prev) => ({ ...prev, descricao: e.target.value }))
+                  setFormData((prev) => ({
+                    ...prev,
+                    descricao: e.target.value,
+                  }))
                 }
                 rows={2}
               />

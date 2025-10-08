@@ -1,7 +1,8 @@
-from pydantic import BaseModel, Field, EmailStr, field_validator
+from pydantic import BaseModel, Field, EmailStr, field_validator, model_validator
 from typing import Optional, List, TYPE_CHECKING
 from datetime import datetime, date
 from enum import Enum
+import re
 
 # Enum para tipos de requisição
 class TipoRequisicaoEnum(str, Enum):
@@ -133,11 +134,24 @@ class PessoaBase(BaseModel):
     tipo: str = Field(default="COLABORADOR")  # COLABORADOR, VISITANTE, PRESTADOR_SERVICO, TERCEIRO
     documento: Optional[str] = Field(default=None, max_length=50)
     empresa: Optional[str] = Field(default=None, max_length=200)
+    tipo_servico: Optional[str] = Field(default=None, max_length=200)
+    telefone: Optional[str] = Field(default=None, max_length=20)
     departamento_id: Optional[int] = None
     ativo: Optional[bool] = Field(default=True)
 
 class PessoaCreate(PessoaBase):
-    pass
+    @model_validator(mode='after')
+    def validate_prestador_fields(self):
+        if self.tipo == "PRESTADOR_SERVICO":
+            if not self.tipo_servico or not self.tipo_servico.strip():
+                raise ValueError("tipo_servico é obrigatório para PRESTADOR_SERVICO")
+            if not self.telefone or not self.telefone.strip():
+                raise ValueError("telefone é obrigatório para PRESTADOR_SERVICO")
+            # Aceita formatos brasileiros comuns: (99) 9999-9999 ou (99) 99999-9999, com ou sem espaços/hífens
+            telefone_regex = r"^\(?\d{2}\)?\s?\d{4,5}-?\d{4}$"
+            if not re.match(telefone_regex, self.telefone):
+                raise ValueError("telefone inválido. Use formato (99) 99999-9999")
+        return self
 
 class PessoaUpdate(BaseModel):
     nome: Optional[str] = Field(default=None, min_length=2, max_length=100)
@@ -145,8 +159,23 @@ class PessoaUpdate(BaseModel):
     tipo: Optional[str] = None
     documento: Optional[str] = Field(default=None, max_length=50)
     empresa: Optional[str] = Field(default=None, max_length=200)
+    tipo_servico: Optional[str] = Field(default=None, max_length=200)
+    telefone: Optional[str] = Field(default=None, max_length=20)
     departamento_id: Optional[int] = None
     ativo: Optional[bool] = None
+
+    @model_validator(mode='after')
+    def validate_prestador_fields_on_update(self):
+        # Se estiver alterando para PRESTADOR_SERVICO, exigir campos
+        if self.tipo == "PRESTADOR_SERVICO":
+            if not self.tipo_servico or not self.tipo_servico.strip():
+                raise ValueError("tipo_servico é obrigatório ao definir PRESTADOR_SERVICO")
+            if not self.telefone or not self.telefone.strip():
+                raise ValueError("telefone é obrigatório ao definir PRESTADOR_SERVICO")
+            telefone_regex = r"^\(?\d{2}\)?\s?\d{4,5}-?\d{4}$"
+            if self.telefone and not re.match(telefone_regex, self.telefone):
+                raise ValueError("telefone inválido. Use formato (99) 99999-9999")
+        return self
 
 class PessoaOut(PessoaBase):
     id: int
