@@ -1,4 +1,4 @@
-from fastapi import FastAPI, Depends, HTTPException, status, Request
+from fastapi import FastAPI, Depends, HTTPException, status, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session, joinedload
 from sqlalchemy import func, Numeric, or_, inspect, text
@@ -148,9 +148,14 @@ async def send_notification_email(
 def health():
     return {"status": "ok"}
 
-@app.post("/api/auth/login", response_model=schemas.Token)
+@app.post("/api/auth/login", response_model=schemas.TokenResponse)
 @limiter.limit("5/minute")  # Máximo 5 tentativas de login por minuto
-def login_for_access_token(request: Request, form_data: schemas.LoginForm, db: Session = Depends(get_db)): # 1. Mude o tipo do form_data
+def login_for_access_token(
+    request: Request, 
+    response: Response, 
+    form_data: schemas.LoginForm, 
+    db: Session = Depends(get_db)
+):
     user = auth.authenticate_user(db, email=form_data.email, password=form_data.senha)
     if not user:
         raise HTTPException(
@@ -159,7 +164,7 @@ def login_for_access_token(request: Request, form_data: schemas.LoginForm, db: S
             headers={"WWW-Authenticate": "Bearer"},
         )
 
-    # 2. Lógica para definir a duração do token
+    # Lógica para definir a duração do token
     if form_data.remember_me:
         token_duration_minutes = auth.REMEMBER_ME_EXPIRE_MINUTES
     else:
@@ -171,15 +176,36 @@ def login_for_access_token(request: Request, form_data: schemas.LoginForm, db: S
         data={"sub": user.email, "id": user.id}, expires_delta=access_token_expires
     )
     
-    # ... (o resto da função para buscar user_details continua igual)
-    # Importante: alinhar com response_model Token.user = UsuarioOut
+    # 🔒 SEGURANÇA: Definir cookie httpOnly (não acessível via JavaScript)
+    is_production = os.getenv("ENVIRONMENT") == "production"
+    response.set_cookie(
+        key="auth_token",
+        value=access_token,
+        httponly=True,           # ✅ Não acessível via JavaScript (proteção XSS)
+        secure=is_production,    # ✅ Apenas HTTPS em produção
+        samesite="lax",          # ✅ Proteção CSRF (lax permite navegação normal)
+        max_age=token_duration_minutes * 60,  # Duração em segundos
+        path="/"                 # Disponível em todas as rotas
+    )
+    
+    # Buscar detalhes do usuário
     user_details = schemas.UsuarioOut.model_validate(user)
     
-    return {"access_token": access_token, "token_type": "bearer", "user": user_details}
+    # ✅ Não retornar token no body (apenas no cookie)
+    return {"token_type": "bearer", "user": user_details}
 
 @app.get("/api/auth/me", response_model=schemas.UsuarioOut)
 def read_users_me(current_user: models.Usuario = Depends(get_current_user)):
     return current_user
+
+@app.post("/api/auth/logout")
+def logout(response: Response):
+    """Logout: limpar cookie de autenticação"""
+    response.delete_cookie(
+        key="auth_token",
+        path="/"
+    )
+    return {"message": "Logout realizado com sucesso"}
 
 @app.get("/api/test/equipamentos-no-auth")
 def test_equipamentos_no_auth(db: Session = Depends(get_db)):

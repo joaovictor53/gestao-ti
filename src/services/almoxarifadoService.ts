@@ -91,10 +91,8 @@ interface Requisicao {
 
 class AlmoxarifadoService {
   private getAuthHeaders() {
-    const token = localStorage.getItem("auth_token");
     return {
       "Content-Type": "application/json",
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
     };
   }
 
@@ -108,6 +106,7 @@ class AlmoxarifadoService {
         `${API_BASE_URL}/api/almoxarifado/materiais?${params}`,
         {
           headers: this.getAuthHeaders(),
+          credentials: "include",
         }
       );
 
@@ -128,6 +127,7 @@ class AlmoxarifadoService {
         `${API_BASE_URL}/api/almoxarifado/materiais/${id}`,
         {
           headers: this.getAuthHeaders(),
+          credentials: "include",
         }
       );
 
@@ -149,6 +149,7 @@ class AlmoxarifadoService {
         {
           method: "POST",
           headers: this.getAuthHeaders(),
+          credentials: "include",
           body: JSON.stringify(movimentacao),
         }
       );
@@ -190,6 +191,7 @@ class AlmoxarifadoService {
         `${API_BASE_URL}/api/almoxarifado/relatorio/estoque-baixo`,
         {
           headers: this.getAuthHeaders(),
+          credentials: "include",
         }
       );
 
@@ -211,6 +213,7 @@ class AlmoxarifadoService {
       const response = await fetch(`${API_BASE_URL}/api/requisicoes`, {
         method: "POST",
         headers: this.getAuthHeaders(),
+        credentials: "include",
         body: JSON.stringify(requisicao),
       });
 
@@ -235,6 +238,7 @@ class AlmoxarifadoService {
       const response = await fetch(`${API_BASE_URL}/api/requisicoes/material`, {
         method: "POST",
         headers: this.getAuthHeaders(),
+        credentials: "include",
         body: JSON.stringify(requisicao),
       });
 
@@ -260,6 +264,7 @@ class AlmoxarifadoService {
       const response = await fetch(`${API_BASE_URL}/api/requisicoes/compras`, {
         method: "POST",
         headers: this.getAuthHeaders(),
+        credentials: "include",
         body: JSON.stringify(requisicao),
       });
 
@@ -292,6 +297,7 @@ class AlmoxarifadoService {
         `${API_BASE_URL}/api/requisicoes?${params}`,
         {
           headers: this.getAuthHeaders(),
+          credentials: "include",
         }
       );
 
@@ -320,6 +326,7 @@ class AlmoxarifadoService {
         `${API_BASE_URL}/api/requisicoes/material?${params}`,
         {
           headers: this.getAuthHeaders(),
+          credentials: "include",
         }
       );
 
@@ -350,6 +357,7 @@ class AlmoxarifadoService {
         `${API_BASE_URL}/api/requisicoes/compras?${params}`,
         {
           headers: this.getAuthHeaders(),
+          credentials: "include",
         }
       );
 
@@ -370,6 +378,7 @@ class AlmoxarifadoService {
     try {
       const response = await fetch(`${API_BASE_URL}/api/requisicoes/${id}`, {
         headers: this.getAuthHeaders(),
+        credentials: "include",
       });
 
       if (!response.ok) {
@@ -390,6 +399,7 @@ class AlmoxarifadoService {
         {
           method: "PUT",
           headers: this.getAuthHeaders(),
+          credentials: "include",
         }
       );
 
@@ -417,6 +427,7 @@ class AlmoxarifadoService {
         {
           method: "PUT",
           headers: this.getAuthHeaders(),
+          credentials: "include",
         }
       );
 
@@ -442,6 +453,7 @@ class AlmoxarifadoService {
         {
           method: "PUT",
           headers: this.getAuthHeaders(),
+          credentials: "include",
         }
       );
 
@@ -467,6 +479,7 @@ class AlmoxarifadoService {
         {
           method: "PUT",
           headers: this.getAuthHeaders(),
+          credentials: "include",
         }
       );
 

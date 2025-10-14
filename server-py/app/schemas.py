@@ -31,6 +31,11 @@ class Token(BaseModel):
     token_type: str
     user: 'UsuarioOut'
 
+class TokenResponse(BaseModel):
+    """Response do login sem expor o token (enviado via httpOnly cookie)"""
+    token_type: str
+    user: 'UsuarioOut'
+
 class TokenData(BaseModel):
     email: Optional[str] = None
 

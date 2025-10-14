@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect } from "react";
 import {
   Dialog,
   DialogContent,
@@ -11,11 +11,25 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
-import { Mail, Settings, Send, TestTube, CheckCircle, XCircle, AlertCircle } from 'lucide-react';
+import {
+  Mail,
+  Settings,
+  Send,
+  TestTube,
+  CheckCircle,
+  XCircle,
+  AlertCircle,
+} from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
 interface EmailConfig {
@@ -50,26 +64,27 @@ interface EmailResponse {
 const EmailConfig: React.FC = () => {
   const [isOpen, setIsOpen] = useState(false);
   const [config, setConfig] = useState<EmailConfig>({
-    smtp_host: '',
+    smtp_host: "",
     smtp_port: 587,
-    smtp_username: '',
+    smtp_username: "",
     smtp_use_tls: true,
-    from_email: '',
-    from_name: ''
+    from_email: "",
+    from_name: "",
   });
-  const [password, setPassword] = useState('');
+  const [password, setPassword] = useState("");
   const [testEmail, setTestEmail] = useState<EmailTestRequest>({
-    to_email: '',
-    subject: 'Teste de Configuração SMTP',
-    message: 'Este é um email de teste para verificar se as configurações SMTP estão funcionando corretamente.'
+    to_email: "",
+    subject: "Teste de Configuração SMTP",
+    message:
+      "Este é um email de teste para verificar se as configurações SMTP estão funcionando corretamente.",
   });
   const [sendEmail, setSendEmail] = useState<EmailSendRequest>({
     to_emails: [],
-    subject: '',
-    body: '',
-    html_body: '',
+    subject: "",
+    body: "",
+    html_body: "",
     cc_emails: [],
-    bcc_emails: []
+    bcc_emails: [],
   });
   const [emailStatus, setEmailStatus] = useState<EmailResponse | null>(null);
   const [loading, setLoading] = useState(false);
@@ -87,12 +102,11 @@ const EmailConfig: React.FC = () => {
 
   const loadEmailConfig = async () => {
     try {
-      const token = localStorage.getItem('token');
-      const response = await fetch('/api/email/config', {
+      const response = await fetch("/api/email/config", {
         headers: {
-          'Authorization': `Bearer ${token}`,
-          'Content-Type': 'application/json'
-        }
+          "Content-Type": "application/json",
+        },
+        credentials: "include",
       });
 
       if (response.ok) {
@@ -100,24 +114,23 @@ const EmailConfig: React.FC = () => {
         setConfig(data);
       } else if (response.status === 404) {
         // Configurações não encontradas - usar valores padrão
-        console.log('Configurações de email não encontradas');
+        console.log("Configurações de email não encontradas");
       } else {
-        throw new Error('Erro ao carregar configurações');
+        throw new Error("Erro ao carregar configurações");
       }
     } catch (error) {
-      console.error('Erro ao carregar configurações de email:', error);
+      console.error("Erro ao carregar configurações de email:", error);
     }
   };
 
   const checkEmailStatus = async () => {
     setStatusLoading(true);
     try {
-      const token = localStorage.getItem('token');
-      const response = await fetch('/api/email/status', {
+      const response = await fetch("/api/email/status", {
         headers: {
-          'Authorization': `Bearer ${token}`,
-          'Content-Type': 'application/json'
-        }
+          "Content-Type": "application/json",
+        },
+        credentials: "include",
       });
 
       if (response.ok) {
@@ -125,10 +138,10 @@ const EmailConfig: React.FC = () => {
         setEmailStatus(data);
       }
     } catch (error) {
-      console.error('Erro ao verificar status do email:', error);
+      console.error("Erro ao verificar status do email:", error);
       setEmailStatus({
         success: false,
-        message: 'Erro ao verificar status das configurações'
+        message: "Erro ao verificar status das configurações",
       });
     } finally {
       setStatusLoading(false);
@@ -138,19 +151,18 @@ const EmailConfig: React.FC = () => {
   const handleSaveConfig = async () => {
     setLoading(true);
     try {
-      const token = localStorage.getItem('token');
       const configData = {
         ...config,
-        smtp_password: password
+        smtp_password: password,
       };
 
-      const response = await fetch('/api/email/config', {
-        method: 'POST',
+      const response = await fetch("/api/email/config", {
+        method: "POST",
         headers: {
-          'Authorization': `Bearer ${token}`,
-          'Content-Type': 'application/json'
+          "Content-Type": "application/json",
         },
-        body: JSON.stringify(configData)
+        credentials: "include",
+        body: JSON.stringify(configData),
       });
 
       const data = await response.json();
@@ -160,15 +172,18 @@ const EmailConfig: React.FC = () => {
           title: "Sucesso",
           description: data.message,
         });
-        setPassword(''); // Limpar senha após salvar
+        setPassword(""); // Limpar senha após salvar
         checkEmailStatus(); // Verificar status após salvar
       } else {
-        throw new Error(data.detail || 'Erro ao salvar configurações');
+        throw new Error(data.detail || "Erro ao salvar configurações");
       }
     } catch (error) {
       toast({
         title: "Erro",
-        description: error instanceof Error ? error.message : 'Erro ao salvar configurações',
+        description:
+          error instanceof Error
+            ? error.message
+            : "Erro ao salvar configurações",
         variant: "destructive",
       });
     } finally {
@@ -179,14 +194,14 @@ const EmailConfig: React.FC = () => {
   const handleTestEmail = async () => {
     setTestLoading(true);
     try {
-      const token = localStorage.getItem('token');
-      const response = await fetch('/api/email/test', {
-        method: 'POST',
+      const token = localStorage.getItem("token");
+      const response = await fetch("/api/email/test", {
+        method: "POST",
         headers: {
-          'Authorization': `Bearer ${token}`,
-          'Content-Type': 'application/json'
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
         },
-        body: JSON.stringify(testEmail)
+        body: JSON.stringify(testEmail),
       });
 
       const data = await response.json();
@@ -206,7 +221,7 @@ const EmailConfig: React.FC = () => {
     } catch (error) {
       toast({
         title: "Erro",
-        description: 'Erro ao enviar email de teste',
+        description: "Erro ao enviar email de teste",
         variant: "destructive",
       });
     } finally {
@@ -217,21 +232,22 @@ const EmailConfig: React.FC = () => {
   const handleSendEmail = async () => {
     setSendLoading(true);
     try {
-      const token = localStorage.getItem('token');
       const emailData = {
         ...sendEmail,
-        to_emails: sendEmail.to_emails.filter(email => email.trim() !== ''),
-        cc_emails: sendEmail.cc_emails?.filter(email => email.trim() !== '') || [],
-        bcc_emails: sendEmail.bcc_emails?.filter(email => email.trim() !== '') || []
+        to_emails: sendEmail.to_emails.filter((email) => email.trim() !== ""),
+        cc_emails:
+          sendEmail.cc_emails?.filter((email) => email.trim() !== "") || [],
+        bcc_emails:
+          sendEmail.bcc_emails?.filter((email) => email.trim() !== "") || [],
       };
 
-      const response = await fetch('/api/email/send', {
-        method: 'POST',
+      const response = await fetch("/api/email/send", {
+        method: "POST",
         headers: {
-          'Authorization': `Bearer ${token}`,
-          'Content-Type': 'application/json'
+          "Content-Type": "application/json",
         },
-        body: JSON.stringify(emailData)
+        credentials: "include",
+        body: JSON.stringify(emailData),
       });
 
       const data = await response.json();
@@ -244,11 +260,11 @@ const EmailConfig: React.FC = () => {
         // Limpar formulário após envio
         setSendEmail({
           to_emails: [],
-          subject: '',
-          body: '',
-          html_body: '',
+          subject: "",
+          body: "",
+          html_body: "",
           cc_emails: [],
-          bcc_emails: []
+          bcc_emails: [],
         });
       } else {
         toast({
@@ -260,7 +276,7 @@ const EmailConfig: React.FC = () => {
     } catch (error) {
       toast({
         title: "Erro",
-        description: 'Erro ao enviar email',
+        description: "Erro ao enviar email",
         variant: "destructive",
       });
     } finally {
@@ -271,17 +287,23 @@ const EmailConfig: React.FC = () => {
   const getStatusIcon = () => {
     if (statusLoading) return <AlertCircle className="h-4 w-4 animate-spin" />;
     if (!emailStatus) return <XCircle className="h-4 w-4 text-gray-400" />;
-    return emailStatus.success ? 
-      <CheckCircle className="h-4 w-4 text-green-500" /> : 
-      <XCircle className="h-4 w-4 text-red-500" />;
+    return emailStatus.success ? (
+      <CheckCircle className="h-4 w-4 text-green-500" />
+    ) : (
+      <XCircle className="h-4 w-4 text-red-500" />
+    );
   };
 
   const getStatusBadge = () => {
     if (statusLoading) return <Badge variant="secondary">Verificando...</Badge>;
     if (!emailStatus) return <Badge variant="secondary">Não verificado</Badge>;
-    return emailStatus.success ? 
-      <Badge variant="default" className="bg-green-500">Funcionando</Badge> : 
-      <Badge variant="destructive">Com problemas</Badge>;
+    return emailStatus.success ? (
+      <Badge variant="default" className="bg-green-500">
+        Funcionando
+      </Badge>
+    ) : (
+      <Badge variant="destructive">Com problemas</Badge>
+    );
   };
 
   return (
@@ -312,7 +334,7 @@ const EmailConfig: React.FC = () => {
             <CardContent className="pt-0">
               <div className="flex items-center justify-between">
                 <span className="text-sm text-muted-foreground">
-                  {emailStatus?.message || 'Status não verificado'}
+                  {emailStatus?.message || "Status não verificado"}
                 </span>
                 <div className="flex items-center gap-2">
                   {getStatusBadge()}
@@ -341,7 +363,8 @@ const EmailConfig: React.FC = () => {
                 <CardHeader>
                   <CardTitle>Configurações SMTP</CardTitle>
                   <CardDescription>
-                    Configure as informações do servidor SMTP para envio de emails
+                    Configure as informações do servidor SMTP para envio de
+                    emails
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
@@ -351,7 +374,9 @@ const EmailConfig: React.FC = () => {
                       <Input
                         id="smtp_host"
                         value={config.smtp_host}
-                        onChange={(e) => setConfig({...config, smtp_host: e.target.value})}
+                        onChange={(e) =>
+                          setConfig({ ...config, smtp_host: e.target.value })
+                        }
                         placeholder="smtp.gmail.com"
                       />
                     </div>
@@ -361,7 +386,12 @@ const EmailConfig: React.FC = () => {
                         id="smtp_port"
                         type="number"
                         value={config.smtp_port}
-                        onChange={(e) => setConfig({...config, smtp_port: parseInt(e.target.value)})}
+                        onChange={(e) =>
+                          setConfig({
+                            ...config,
+                            smtp_port: parseInt(e.target.value),
+                          })
+                        }
                         placeholder="587"
                       />
                     </div>
@@ -373,7 +403,12 @@ const EmailConfig: React.FC = () => {
                       <Input
                         id="smtp_username"
                         value={config.smtp_username}
-                        onChange={(e) => setConfig({...config, smtp_username: e.target.value})}
+                        onChange={(e) =>
+                          setConfig({
+                            ...config,
+                            smtp_username: e.target.value,
+                          })
+                        }
                         placeholder="seu-email@gmail.com"
                       />
                     </div>
@@ -396,7 +431,9 @@ const EmailConfig: React.FC = () => {
                         id="from_email"
                         type="email"
                         value={config.from_email}
-                        onChange={(e) => setConfig({...config, from_email: e.target.value})}
+                        onChange={(e) =>
+                          setConfig({ ...config, from_email: e.target.value })
+                        }
                         placeholder="noreply@empresa.com"
                       />
                     </div>
@@ -405,7 +442,9 @@ const EmailConfig: React.FC = () => {
                       <Input
                         id="from_name"
                         value={config.from_name}
-                        onChange={(e) => setConfig({...config, from_name: e.target.value})}
+                        onChange={(e) =>
+                          setConfig({ ...config, from_name: e.target.value })
+                        }
                         placeholder="Sistema TI Vista Ágil"
                       />
                     </div>
@@ -415,13 +454,19 @@ const EmailConfig: React.FC = () => {
                     <Switch
                       id="smtp_use_tls"
                       checked={config.smtp_use_tls}
-                      onCheckedChange={(checked) => setConfig({...config, smtp_use_tls: checked})}
+                      onCheckedChange={(checked) =>
+                        setConfig({ ...config, smtp_use_tls: checked })
+                      }
                     />
                     <Label htmlFor="smtp_use_tls">Usar TLS/SSL</Label>
                   </div>
 
-                  <Button onClick={handleSaveConfig} disabled={loading} className="w-full">
-                    {loading ? 'Salvando...' : 'Salvar Configurações'}
+                  <Button
+                    onClick={handleSaveConfig}
+                    disabled={loading}
+                    className="w-full"
+                  >
+                    {loading ? "Salvando..." : "Salvar Configurações"}
                   </Button>
                 </CardContent>
               </Card>
@@ -435,7 +480,8 @@ const EmailConfig: React.FC = () => {
                     Teste de Email
                   </CardTitle>
                   <CardDescription>
-                    Envie um email de teste para verificar se as configurações estão funcionando
+                    Envie um email de teste para verificar se as configurações
+                    estão funcionando
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
@@ -445,7 +491,9 @@ const EmailConfig: React.FC = () => {
                       id="test_email"
                       type="email"
                       value={testEmail.to_email}
-                      onChange={(e) => setTestEmail({...testEmail, to_email: e.target.value})}
+                      onChange={(e) =>
+                        setTestEmail({ ...testEmail, to_email: e.target.value })
+                      }
                       placeholder="teste@exemplo.com"
                     />
                   </div>
@@ -455,7 +503,9 @@ const EmailConfig: React.FC = () => {
                     <Input
                       id="test_subject"
                       value={testEmail.subject}
-                      onChange={(e) => setTestEmail({...testEmail, subject: e.target.value})}
+                      onChange={(e) =>
+                        setTestEmail({ ...testEmail, subject: e.target.value })
+                      }
                     />
                   </div>
 
@@ -464,13 +514,19 @@ const EmailConfig: React.FC = () => {
                     <Textarea
                       id="test_message"
                       value={testEmail.message}
-                      onChange={(e) => setTestEmail({...testEmail, message: e.target.value})}
+                      onChange={(e) =>
+                        setTestEmail({ ...testEmail, message: e.target.value })
+                      }
                       rows={4}
                     />
                   </div>
 
-                  <Button onClick={handleTestEmail} disabled={testLoading} className="w-full">
-                    {testLoading ? 'Enviando...' : 'Enviar Teste'}
+                  <Button
+                    onClick={handleTestEmail}
+                    disabled={testLoading}
+                    className="w-full"
+                  >
+                    {testLoading ? "Enviando..." : "Enviar Teste"}
                   </Button>
                 </CardContent>
               </Card>
@@ -489,14 +545,20 @@ const EmailConfig: React.FC = () => {
                 </CardHeader>
                 <CardContent className="space-y-4">
                   <div className="space-y-2">
-                    <Label htmlFor="send_to_emails">Destinatários (separados por vírgula)</Label>
+                    <Label htmlFor="send_to_emails">
+                      Destinatários (separados por vírgula)
+                    </Label>
                     <Textarea
                       id="send_to_emails"
-                      value={sendEmail.to_emails.join(', ')}
-                      onChange={(e) => setSendEmail({
-                        ...sendEmail, 
-                        to_emails: e.target.value.split(',').map(email => email.trim())
-                      })}
+                      value={sendEmail.to_emails.join(", ")}
+                      onChange={(e) =>
+                        setSendEmail({
+                          ...sendEmail,
+                          to_emails: e.target.value
+                            .split(",")
+                            .map((email) => email.trim()),
+                        })
+                      }
                       placeholder="email1@exemplo.com, email2@exemplo.com"
                       rows={2}
                     />
@@ -507,7 +569,9 @@ const EmailConfig: React.FC = () => {
                     <Input
                       id="send_subject"
                       value={sendEmail.subject}
-                      onChange={(e) => setSendEmail({...sendEmail, subject: e.target.value})}
+                      onChange={(e) =>
+                        setSendEmail({ ...sendEmail, subject: e.target.value })
+                      }
                       placeholder="Assunto do email"
                     />
                   </div>
@@ -517,7 +581,9 @@ const EmailConfig: React.FC = () => {
                     <Textarea
                       id="send_body"
                       value={sendEmail.body}
-                      onChange={(e) => setSendEmail({...sendEmail, body: e.target.value})}
+                      onChange={(e) =>
+                        setSendEmail({ ...sendEmail, body: e.target.value })
+                      }
                       rows={6}
                       placeholder="Conteúdo do email"
                     />
@@ -528,11 +594,17 @@ const EmailConfig: React.FC = () => {
                       <Label htmlFor="send_cc">CC (opcional)</Label>
                       <Input
                         id="send_cc"
-                        value={sendEmail.cc_emails?.join(', ') || ''}
-                        onChange={(e) => setSendEmail({
-                          ...sendEmail, 
-                          cc_emails: e.target.value ? e.target.value.split(',').map(email => email.trim()) : []
-                        })}
+                        value={sendEmail.cc_emails?.join(", ") || ""}
+                        onChange={(e) =>
+                          setSendEmail({
+                            ...sendEmail,
+                            cc_emails: e.target.value
+                              ? e.target.value
+                                  .split(",")
+                                  .map((email) => email.trim())
+                              : [],
+                          })
+                        }
                         placeholder="cc@exemplo.com"
                       />
                     </div>
@@ -540,18 +612,28 @@ const EmailConfig: React.FC = () => {
                       <Label htmlFor="send_bcc">BCC (opcional)</Label>
                       <Input
                         id="send_bcc"
-                        value={sendEmail.bcc_emails?.join(', ') || ''}
-                        onChange={(e) => setSendEmail({
-                          ...sendEmail, 
-                          bcc_emails: e.target.value ? e.target.value.split(',').map(email => email.trim()) : []
-                        })}
+                        value={sendEmail.bcc_emails?.join(", ") || ""}
+                        onChange={(e) =>
+                          setSendEmail({
+                            ...sendEmail,
+                            bcc_emails: e.target.value
+                              ? e.target.value
+                                  .split(",")
+                                  .map((email) => email.trim())
+                              : [],
+                          })
+                        }
                         placeholder="bcc@exemplo.com"
                       />
                     </div>
                   </div>
 
-                  <Button onClick={handleSendEmail} disabled={sendLoading} className="w-full">
-                    {sendLoading ? 'Enviando...' : 'Enviar Email'}
+                  <Button
+                    onClick={handleSendEmail}
+                    disabled={sendLoading}
+                    className="w-full"
+                  >
+                    {sendLoading ? "Enviando..." : "Enviar Email"}
                   </Button>
                 </CardContent>
               </Card>

@@ -1,5 +1,10 @@
 import React, { createContext, useContext, useState, useEffect } from "react";
-import { AuthUser, login as apiLogin, getCurrentUser } from "../lib/api";
+import {
+  AuthUser,
+  login as apiLogin,
+  getCurrentUser,
+  logout as apiLogout,
+} from "../lib/api";
 
 interface AuthContextType {
   user: AuthUser | null;
@@ -80,14 +85,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
 
   useEffect(() => {
     const initAuth = async () => {
-      const token = localStorage.getItem("auth_token");
-      if (token) {
+      // ✅ Verificar se há dados do usuário salvos (indicador de sessão)
+      const savedUserData = localStorage.getItem("user_data");
+
+      if (savedUserData) {
         try {
-          const userData = await getCurrentUser(token);
+          // Tentar obter dados atualizados do servidor (token está no cookie)
+          const userData = await getCurrentUser();
           setUser(userData);
         } catch (error) {
           console.error("Erro ao verificar autenticação:", error);
-          localStorage.removeItem("auth_token");
+          // Limpar dados se a sessão expirou
           localStorage.removeItem("user_data");
         }
       }
@@ -98,13 +106,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   }, []);
 
   const login = async (email: string, senha: string, remember_me: boolean) => {
-    // 1. Adicione remember_me
     try {
-      // 2. Passe o objeto completo para apiLogin
       const data = await apiLogin({ email, senha, remember_me });
       setUser(data.user);
-      localStorage.setItem("auth_token", data.access_token);
+
+      // ✅ SEGURANÇA: Não salvar token no localStorage (está no cookie httpOnly)
+      // Apenas salvar dados do usuário para referência
       localStorage.setItem("user_data", JSON.stringify(data.user));
+
       return data.user;
     } catch (error) {
       console.error("Erro no login:", error);
@@ -113,8 +122,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     }
   };
 
-  const logout = () => {
-    localStorage.removeItem("auth_token");
+  const logout = async () => {
+    // Chamar endpoint de logout para limpar cookie no servidor
+    await apiLogout();
+
+    // Limpar dados locais
     localStorage.removeItem("user_data");
     setUser(null);
   };

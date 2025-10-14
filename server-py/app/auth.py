@@ -1,5 +1,4 @@
-from fastapi import HTTPException, Depends, status
-from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
+from fastapi import HTTPException, Depends, status, Request
 from sqlalchemy.orm import Session
 from .database import get_db
 from .models import Usuario, Funcao, Permissao, UsuarioFuncao, FuncaoPermissao
@@ -45,8 +44,6 @@ ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "30"))
 REMEMBER_ME_EXPIRE_MINUTES = int(os.getenv("REMEMBER_ME_EXPIRE_MINUTES", f"{30 * 24 * 60}")) # 30 dias por padrão
 
-security = HTTPBearer()
-
 def verify_password(plain_password, hashed_password):
     try:
         return pwd_context.verify(plain_password, hashed_password)
@@ -79,20 +76,40 @@ def create_access_token(data: dict, expires_delta: Optional[timedelta] = None):
     encoded_jwt = jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
     return encoded_jwt
 
-def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(security), db: Session = Depends(get_db)):
+def get_current_user(
+    request: Request,
+    db: Session = Depends(get_db)
+):
     credentials_exception = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
         detail="Credenciais não validadas, refaça o login.",
         headers={"WWW-Authenticate": "Bearer"},
     )
+    
+    # 🔒 SEGURANÇA: Tentar obter token do cookie primeiro (httpOnly)
+    token = None
+    
+    # 1. Tentar cookie httpOnly (prioridade)
+    token = request.cookies.get("auth_token")
+    
+    # 2. Fallback para Authorization header (compatibilidade)
+    if not token:
+        auth_header = request.headers.get("Authorization")
+        if auth_header and auth_header.startswith("Bearer "):
+            token = auth_header.replace("Bearer ", "")
+    
+    if not token:
+        raise credentials_exception
+    
     try:
-        payload = jwt.decode(credentials.credentials, SECRET_KEY, algorithms=[ALGORITHM])
+        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
         email: str = payload.get("sub")
         if email is None:
             raise credentials_exception
         token_data = schemas.TokenData(email=email)
     except jwt.PyJWTError:
         raise credentials_exception
+    
     user = db.query(Usuario).filter(Usuario.email == token_data.email).first()
     if user is None:
         raise credentials_exception

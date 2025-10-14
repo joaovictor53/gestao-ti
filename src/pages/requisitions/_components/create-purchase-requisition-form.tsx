@@ -68,8 +68,8 @@ export const CreatePurchaseRequisitionForm: React.FC<
       const response = await fetch(`${API_BASE_URL}/api/departamentos`, {
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${localStorage.getItem("auth_token")}`,
         },
+        credentials: "include",
       });
 
       if (response.ok) {

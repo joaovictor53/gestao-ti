@@ -460,12 +460,11 @@ export interface NotificacaoUpdate {
 }
 
 // Utilitário de autenticação exportado e utilizável em todo o app
+// Nota: Com httpOnly cookies, não precisamos mais gerenciar tokens manualmente
 export function getAuthToken(): string | null {
-  try {
-    return localStorage.getItem("auth_token");
-  } catch {
-    return null;
-  }
+  // Deprecated: Token agora está em httpOnly cookie
+  // Mantido para compatibilidade, mas sempre retorna null
+  return null;
 }
 
 const request = async <T>(
@@ -473,16 +472,14 @@ const request = async <T>(
   options?: RequestInit
 ): Promise<T> => {
   const url = `${API_BASE_URL}${endpoint}`;
-  const token = getAuthToken();
 
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
     ...options?.headers,
   };
 
-  if (token) {
-    headers["Authorization"] = `Bearer ${token}`;
-  }
+  // ✅ Não precisamos mais adicionar Authorization header
+  // O token é enviado automaticamente via cookie httpOnly
 
   // Confirmação global para operações de exclusão (DELETE)
   if (
@@ -532,6 +529,7 @@ const request = async <T>(
   const response = await fetch(url, {
     ...options,
     headers,
+    credentials: "include", // ✅ Sempre incluir cookies nas requisições
   });
 
   if (!response.ok) {
@@ -787,12 +785,13 @@ export const getNotificacoesUsuario = async (
 
 // ===== AUTENTICAÇÃO =====
 
-// Função para fazer login
+// Função para fazer login (agora usa httpOnly cookies)
 export const login = async (credentials: LoginRequest): Promise<Token> => {
   const response = await fetch(`${API_BASE_URL}/api/auth/login`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(credentials), // O corpo já está correto
+    credentials: "include", // ✅ IMPORTANTE: Incluir cookies na requisição
+    body: JSON.stringify(credentials),
   });
 
   if (!response.ok) {
@@ -812,17 +811,25 @@ export const login = async (credentials: LoginRequest): Promise<Token> => {
     throw new Error(error.detail || "Erro ao fazer login");
   }
 
-  return response.json();
+  const data = await response.json();
+
+  // ✅ Token agora está no cookie httpOnly, não no response body
+  // Retornar um objeto compatível com Token (sem access_token)
+  return {
+    access_token: "", // Não usado mais, token está no cookie
+    token_type: data.token_type,
+    user: data.user,
+  };
 };
 
-// Função para obter dados do usuário autenticado
-export const getCurrentUser = async (token: string): Promise<AuthUser> => {
+// Função para obter dados do usuário autenticado (agora usa cookie)
+export const getCurrentUser = async (): Promise<AuthUser> => {
   const response = await fetch(`${API_BASE_URL}/api/auth/me`, {
     method: "GET",
     headers: {
-      Authorization: `Bearer ${token}`,
       "Content-Type": "application/json",
     },
+    credentials: "include", // ✅ Incluir cookies (token está no cookie httpOnly)
   });
 
   if (!response.ok) {
@@ -833,16 +840,28 @@ export const getCurrentUser = async (token: string): Promise<AuthUser> => {
   return response.json();
 };
 
-// Função para fazer logout (limpar token local)
-export const logout = () => {
-  localStorage.removeItem("auth_token");
+// Função para fazer logout (limpar cookie no servidor)
+export const logout = async () => {
+  try {
+    await fetch(`${API_BASE_URL}/api/auth/logout`, {
+      method: "POST",
+      credentials: "include", // ✅ Incluir cookies
+    });
+  } catch (error) {
+    console.error("Erro ao fazer logout:", error);
+  }
+
+  // Limpar dados locais (apenas user_data, não há mais auth_token no localStorage)
   localStorage.removeItem("user_data");
 };
 
 // Função para verificar se o usuário está autenticado
+// Nota: Com httpOnly cookies, não podemos verificar diretamente via JS
+// A verificação real é feita no servidor ao tentar acessar recursos protegidos
 export const isAuthenticated = (): boolean => {
-  const token = localStorage.getItem("auth_token");
-  return !!token;
+  // Verificar se há dados do usuário salvos (indicador de sessão ativa)
+  const userData = localStorage.getItem("user_data");
+  return !!userData;
 };
 
 // ===== PESSOAS =====
