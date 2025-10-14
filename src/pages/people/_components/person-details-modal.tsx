@@ -32,6 +32,7 @@ export interface PessoaDetalhe {
   departamento?: Departamento | null;
   empresa?: Empresa | null;
   tem_acesso: boolean;
+  usuario?: any;
 }
 
 interface PersonDetailsModalProps {
@@ -66,7 +67,7 @@ export function PersonDetailsModal({
               <Badge variant={getTipoBadgeVariant(pessoa?.tipo || "")}>
                 {getTipoLabel(pessoa?.tipo || "")}
               </Badge>
-              {pessoa?.tem_acesso ? (
+              {pessoa?.usuario ? (
                 <Badge variant="default">Com acesso</Badge>
               ) : (
                 <Badge variant="secondary">Sem acesso</Badge>
@@ -138,7 +139,11 @@ export function PersonDetailsModal({
           <div className="flex justify-end gap-2 ">
             {pessoa && (
               <>
-                <Button variant="outline" size="sm" onClick={() => onEdit?.(pessoa!)}>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => onEdit?.(pessoa!)}
+                >
                   Editar
                 </Button>
                 <DeletePersonDialog

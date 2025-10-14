@@ -50,6 +50,8 @@ export function CreateEquipmentForm({
     modelo_id: "",
     codigo_patrimonio: "",
     serialNumber: "",
+    ip: "",
+    mac: "",
     user: "", // manter campo para compatibilidade com UI, mas valor exibido virá do id selecionado
     userId: "",
     location: "",
@@ -90,6 +92,8 @@ export function CreateEquipmentForm({
       marca_id: formData.marca_id ? parseInt(formData.marca_id) : undefined,
       modelo_id: formData.modelo_id ? parseInt(formData.modelo_id) : undefined,
       numero_serie: formData.serialNumber || undefined,
+      ip: formData.ip || undefined,
+      mac: formData.mac || undefined,
       status: formData.status,
       localizacao: formData.location || undefined,
       departamento_id: 1,
@@ -116,6 +120,8 @@ export function CreateEquipmentForm({
           modelo_id: "",
           codigo_patrimonio: "",
           serialNumber: "",
+          ip: "",
+          mac: "",
           user: "",
           userId: "",
           location: "",
@@ -144,7 +150,7 @@ export function CreateEquipmentForm({
           </Button>
         )}
       </DialogTrigger>
-      <DialogContent className="max-w-2xl">
+      <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Adicionar Novo Equipamento</DialogTitle>
         </DialogHeader>
@@ -276,6 +282,38 @@ export function CreateEquipmentForm({
               }
               placeholder="Ex: DL7090001"
               required
+            />
+          </div>
+
+          <div>
+            <Label htmlFor="ip">Endereço IP</Label>
+            <Input
+              id="ip"
+              value={formData.ip}
+              onChange={(e) =>
+                setFormData((prev) => ({
+                  ...prev,
+                  ip: e.target.value,
+                }))
+              }
+              placeholder="Ex: 192.168.1.10"
+              type="text"
+            />
+          </div>
+
+          <div>
+            <Label htmlFor="mac">Endereço MAC</Label>
+            <Input
+              id="mac"
+              value={formData.mac}
+              onChange={(e) =>
+                setFormData((prev) => ({
+                  ...prev,
+                  mac: e.target.value,
+                }))
+              }
+              placeholder="Ex: 00:1A:2B:3C:4D:5E"
+              type="text"
             />
           </div>
 

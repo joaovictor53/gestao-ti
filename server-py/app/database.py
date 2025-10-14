@@ -3,9 +3,9 @@ from dotenv import load_dotenv
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker, declarative_base
 
-load_dotenv()
+load_dotenv()  # Carregar variáveis do arquivo .env
 
-DATABASE_URL = os.getenv("DATABASE_URL")
+DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./app/database.db")
 if not DATABASE_URL:
     raise RuntimeError("DATABASE_URL não definido no .env")
 

@@ -1,5 +1,5 @@
 # Script de inicialização do backend TI Vista Agil
-Write-Host "Iniciando o backend do TI Vista Agil..." -ForegroundColor Green
+Write-Host "Iniciando o backend do SGA Arquidiocese..." -ForegroundColor Green
 Write-Host ""
 
 # Navegar para o diretório do script

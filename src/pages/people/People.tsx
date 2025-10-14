@@ -1,66 +1,7 @@
 import { useState } from "react";
-import {
-  Plus,
-  Search,
-  Filter,
-  Edit,
-  Trash2,
-  Users,
-  Building,
-  UserCheck,
-  UserPlus,
-  Building2,
-  Eye,
-  Mail,
-  Phone,
-  IdCard,
-  User,
-} from "lucide-react";
+import { Plus, Search, Filter, Users, Building2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
-import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   usePessoas,
@@ -70,8 +11,6 @@ import {
 } from "@/hooks/use-people";
 import { useDepartamentos } from "@/hooks/use-departamentos";
 import {
-  deletePessoa,
-  createPessoa,
   updatePessoa,
   type Pessoa,
   type PessoaCreate,
@@ -319,19 +258,28 @@ export default function People() {
 
         <TabsContent value="pessoas" className="space-y-6">
           <div className="flex items-center justify-between">
-            <Button onClick={() => { resetForm(); setIsCreateDialogOpen(true); }}>
+            <Button
+              onClick={() => {
+                setIsCreateDialogOpen(true);
+              }}
+            >
               <Plus className="mr-2 h-4 w-4" />
               Adicionar Pessoa
             </Button>
             <CreatePersonDialog
               open={isCreateDialogOpen}
-              onOpenChange={setIsCreateDialogOpen}
+              onOpenChange={(open) => {
+                if (!open) {
+                  resetForm();
+                }
+                setIsCreateDialogOpen(open);
+              }}
               formData={formData as any}
               setFormData={(d: any) => setFormData(d)}
               departamentos={departamentos}
               formatPhone={formatPhone}
               onCreate={handleCreatePessoa}
-              loading={createPessoa.isPending}
+              loading={createPessoaMutation.isPending}
             />
           </div>
 
@@ -403,7 +351,13 @@ export default function People() {
           {/* Dialog de Edição */}
           <EditPersonDialog
             open={isEditDialogOpen}
-            onOpenChange={setIsEditDialogOpen}
+            onOpenChange={(open) => {
+              if (!open) {
+                resetForm();
+                // setSelectedPessoa(null) é desnecessário aqui, pois resetForm já limpa o essencial
+              }
+              setIsEditDialogOpen(open);
+            }}
             formData={formData as any}
             setFormData={(d: any) => setFormData(d)}
             departamentos={departamentos}

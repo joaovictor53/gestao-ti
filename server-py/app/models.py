@@ -386,6 +386,8 @@ class Equipamento(Base):
     # Os campos 'marca' e 'modelo' como texto foram removidos do modelo final
 
     numero_serie = Column(String(100), nullable=True, unique=True)
+    ip = Column(String(100), nullable=True, unique=True)
+    mac = Column(String(17), nullable=True, unique=True)
     patrimonio = Column(String(50), nullable=True, unique=True)
     status = Column(Enum(StatusEquipamentoEnum), nullable=False, default=StatusEquipamentoEnum.ATIVO)
     localizacao = Column(String(200), nullable=True)
@@ -489,3 +491,17 @@ class Aviso(Base):
     
     # Relationships
     autor = relationship("Usuario")
+
+# Modelo de Visita para Controle de Portaria
+class Visita(Base):
+    __tablename__ = "visitas"
+    
+    id = Column(Integer, primary_key=True, index=True)
+    pessoa_id = Column(Integer, ForeignKey("pessoas.id"), nullable=False)
+    data_hora_entrada = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    data_hora_saida = Column(DateTime(timezone=True), nullable=True)
+    motivo = Column(String(255), nullable=True)
+    observacoes = Column(Text, nullable=True)
+    
+    # Relationships
+    pessoa = relationship("Pessoa")

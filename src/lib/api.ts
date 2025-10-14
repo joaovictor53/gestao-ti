@@ -51,6 +51,7 @@ export interface FuncaoUpdate {
 export interface LoginRequest {
   email: string;
   senha: string;
+  remember_me: boolean;
 }
 
 export interface Token {
@@ -249,6 +250,8 @@ export interface Equipment {
   marca?: string; // Campo retornado pela API como string
   modelo?: string; // Campo retornado pela API como string
   numero_serie?: string;
+  ip?: string;
+  mac?: string;
   codigo_patrimonio?: string;
   patrimonio?: string; // Campo adicional retornado pela API
   status: string;
@@ -277,6 +280,8 @@ export interface EquipmentCreate {
   marca_id?: number;
   modelo_id?: number;
   numero_serie?: string;
+  ip?: string;
+  mac?: string;
   status: string;
   localizacao?: string;
   departamento_id?: number;
@@ -297,6 +302,8 @@ export interface EquipmentUpdate {
   tipo?: string;
   modelo_id?: number;
   numero_serie?: string;
+  ip?: string;
+  mac?: string;
   status?: string;
   localizacao?: string;
   departamento_id?: number;
@@ -549,7 +556,7 @@ const request = async <T>(
   return response.json();
 };
 
-// --- NOVAS FUNÇÕES PARA EQUIPAMENTOS ---
+// --- FUNÇÕES PARA EQUIPAMENTOS ---
 export const getEquipments = async (): Promise<Equipment[]> => {
   return request<Equipment[]>("/api/equipamentos");
 };
@@ -781,15 +788,11 @@ export const getNotificacoesUsuario = async (
 // ===== AUTENTICAÇÃO =====
 
 // Função para fazer login
-export const login = async (
-  credentials: LoginRequest
-): Promise<LoginResponse> => {
+export const login = async (credentials: LoginRequest): Promise<Token> => {
   const response = await fetch(`${API_BASE_URL}/api/auth/login`, {
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(credentials),
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(credentials), // O corpo já está correto
   });
 
   if (!response.ok) {

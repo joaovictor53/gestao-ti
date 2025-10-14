@@ -1,58 +1,60 @@
-from fastapi import FastAPI, Depends, HTTPException, status
+from fastapi import FastAPI, Depends, HTTPException, status, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from sqlalchemy.orm import Session, joinedload
 from sqlalchemy import func, Numeric, or_, inspect, text
 from sqlalchemy.exc import IntegrityError
 import sqlalchemy.exc
 from typing import List, Optional
-from passlib.context import CryptContext
-import jwt
 from datetime import datetime, timedelta
+from slowapi import Limiter, _rate_limit_exceeded_handler
+from slowapi.util import get_remote_address
+from slowapi.errors import RateLimitExceeded
+import os
+from dotenv import load_dotenv
 
+# Carregar variáveis de ambiente
+load_dotenv()
+
+from . import auth, models, schemas
 from .database import Base, engine, get_db
-from . import models, schemas
 from .routers import email
 from .email_service import EmailService
 from .auth import get_current_user, has_permission
-import asyncio
+from passlib.context import CryptContext
 import logging
+from fastapi.middleware.httpsredirect import HTTPSRedirectMiddleware
 
-# Configuração para hash de senhas
+# Contexto de senha para hash
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
-# Configuração JWT
-SECRET_KEY = "sua-chave-secreta-muito-segura-aqui"
-ALGORITHM = "HS256"
-ACCESS_TOKEN_EXPIRE_MINUTES = 30
+def get_password_hash(password: str) -> str:
+    """Função auxiliar para hash de senha (wrapper para compatibilidade)"""
+    return pwd_context.hash(password)
 
-security = HTTPBearer()
+# Configurar logging
+logging.basicConfig(level=logging.INFO)
 
 Base.metadata.create_all(bind=engine)
 
+# Configurar rate limiting
+limiter = Limiter(key_func=get_remote_address)
 app = FastAPI(title="SGA API (Python)")
+app.state.limiter = limiter
+app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+
+# Forçar HTTPS em produção
+if os.getenv("ENVIRONMENT") == "production":
+    app.add_middleware(HTTPSRedirectMiddleware)
+
+# Configurar CORS de forma segura usando variáveis de ambiente
+ALLOWED_ORIGINS = os.getenv("ALLOWED_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173").split(",")
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:3000",
-        "http://127.0.0.1:3000",
-        "http://localhost:8080", 
-        "http://localhost:8081",
-        "http://localhost:8082",
-        "http://127.0.0.1:8080",
-        "http://127.0.0.1:8081",
-        "http://127.0.0.1:8082",
-        "http://localhost:5173",
-        "http://127.0.0.1:5173",
-        "http://172.16.0.63:8080",
-        "http://172.16.0.63:8081",
-        "http://172.16.0.63:8082",
-        "http://172.16.0.63:5173"
-    ],
+    allow_origins=ALLOWED_ORIGINS,
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"],  # Explícito ao invés de "*"
+    allow_headers=["Content-Type", "Authorization", "Accept"],  # Explícito ao invés de "*"
 )
 
 # Incluir routers
@@ -84,34 +86,7 @@ async def ensure_pessoas_extra_columns():
         # Não bloquear startup; apenas logar
         print(f"[startup] Erro ao verificar/alterar colunas em pessoas: {outer}")
 
-# Funções auxiliares para autenticação
-def verify_password(plain_password, hashed_password):
-    return pwd_context.verify(plain_password, hashed_password)
-
-def get_password_hash(password):
-    return pwd_context.hash(password)
-
-def create_access_token(data: dict, expires_delta: Optional[timedelta] = None):
-    to_encode = data.copy()
-    if expires_delta:
-        expire = datetime.utcnow() + expires_delta
-    else:
-        expire = datetime.utcnow() + timedelta(minutes=15)
-    to_encode.update({"exp": expire})
-    encoded_jwt = jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
-    return encoded_jwt
-
-
-
-def authenticate_user(db: Session, email: str, password: str):
-    user = db.query(models.Usuario).filter(models.Usuario.email == email).first()
-    if not user:
-        return False
-    if not user.ativo:  # Verificar se o usuário está ativo
-        return False
-    if not verify_password(password, user.senha):
-        return False
-    return user
+# As funções de autenticação estão em auth.py e são importadas
 
 # Função auxiliar para envio de emails de notificação
 async def send_notification_email(
@@ -174,23 +149,33 @@ def health():
     return {"status": "ok"}
 
 @app.post("/api/auth/login", response_model=schemas.Token)
-def login_for_access_token(form_data: schemas.LoginRequest, db: Session = Depends(get_db)):
-    user = authenticate_user(db, form_data.email, form_data.senha)
+@limiter.limit("5/minute")  # Máximo 5 tentativas de login por minuto
+def login_for_access_token(request: Request, form_data: schemas.LoginForm, db: Session = Depends(get_db)): # 1. Mude o tipo do form_data
+    user = auth.authenticate_user(db, email=form_data.email, password=form_data.senha)
     if not user:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Incorrect email or password",
+            detail="Email ou senha incorretos",
             headers={"WWW-Authenticate": "Bearer"},
         )
-    access_token_expires = timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
-    access_token = create_access_token(
-        data={"sub": user.email}, expires_delta=access_token_expires
+
+    # 2. Lógica para definir a duração do token
+    if form_data.remember_me:
+        token_duration_minutes = auth.REMEMBER_ME_EXPIRE_MINUTES
+    else:
+        token_duration_minutes = auth.ACCESS_TOKEN_EXPIRE_MINUTES
+    
+    access_token_expires = timedelta(minutes=token_duration_minutes)
+    
+    access_token = auth.create_access_token(
+        data={"sub": user.email, "id": user.id}, expires_delta=access_token_expires
     )
-    return {
-        "access_token": access_token,
-        "token_type": "bearer",
-        "user": user
-    }
+    
+    # ... (o resto da função para buscar user_details continua igual)
+    # Importante: alinhar com response_model Token.user = UsuarioOut
+    user_details = schemas.UsuarioOut.model_validate(user)
+    
+    return {"access_token": access_token, "token_type": "bearer", "user": user_details}
 
 @app.get("/api/auth/me", response_model=schemas.UsuarioOut)
 def read_users_me(current_user: models.Usuario = Depends(get_current_user)):
@@ -1191,6 +1176,9 @@ def conceder_acesso(pessoa_id: int, acesso_data: schemas.ConcederAcessoRequest, 
             usuario_funcao = models.UsuarioFuncao(usuario_id=db_usuario.id, funcao_id=funcao_id)
             db.add(usuario_funcao)
         
+        # Atualizar o campo tem_acesso da pessoa
+        pessoa.tem_acesso = True
+        
         db.commit()
         db.refresh(db_usuario)
         return db_usuario
@@ -1386,12 +1374,19 @@ def gerar_codigo_patrimonio(tipo_equipamento: str, db: Session) -> str:
     # Mapeamento de tipos para prefixos
     prefixos = {
         "DESKTOP": "DT",
-        "NOTEBOOK": "NB", 
+        "NOTEBOOK": "NB",
+        "MINI_PC": "MPC",
         "IMPRESSORA": "IMP",
         "MONITOR": "MON",
-        "SERVIDOR": "SRV",
+        "PROJETOR": "PRJ",
+        "TELEFONE": "TEL",
+        "ESTABILIZADOR": "EST",
+        "NOBREAK": "NOB",
         "SWITCH": "SW",
-        "ROTEADOR": "RT",
+        "MODEM": "MOD",       
+        "ACCESS_POINT": "AP",
+        "ROUTER": "RT",
+        "SERVIDOR": "SRV",
         "OUTRO": "EQ"
     }
     
@@ -2818,5 +2813,149 @@ def deletar_aviso(
     db.commit()
     
     return None
+
+# ===== ENDPOINTS DE PORTARIA =====
+
+@app.post("/api/portaria/check-in", response_model=schemas.VisitaOut)
+def check_in(
+    payload: schemas.VisitaCheckIn,
+    db: Session = Depends(get_db),
+    current_user: models.Usuario = Depends(get_current_user)
+):
+    """Registrar entrada de uma pessoa (visitante ou prestador de serviço)"""
+    
+    # 1. Procurar pessoa existente pelo documento
+    pessoa = None
+    if payload.documento:
+        pessoa = db.query(models.Pessoa).filter(
+            models.Pessoa.documento == payload.documento
+        ).first()
+    
+    # 2. Se não encontrou, criar nova pessoa
+    if not pessoa:
+        # Gerar email único se não fornecido
+        email = payload.email
+        if not email:
+            # Gerar email temporário baseado no documento ou timestamp
+            import time
+            email_base = payload.documento.replace(" ", "").replace(".", "").replace("-", "") if payload.documento else str(int(time.time()))
+            email = f"visitante_{email_base}@temp.local"
+        
+        pessoa = models.Pessoa(
+            nome=payload.nome,
+            email=email,
+            tipo=payload.tipo or "VISITANTE",
+            documento=payload.documento,
+            empresa=payload.empresa,
+            tipo_servico=payload.tipo_servico,
+            telefone=payload.telefone,
+            departamento_id=payload.departamento_id,
+            ativo=True
+        )
+        db.add(pessoa)
+        db.commit()
+        db.refresh(pessoa)
+    
+    # 3. Criar registro de visita
+    visita = models.Visita(
+        pessoa_id=pessoa.id,
+        motivo=payload.motivo,
+        observacoes=payload.observacoes
+    )
+    db.add(visita)
+    db.commit()
+    db.refresh(visita)
+    
+    # Carregar o departamento da pessoa para retornar completo
+    from sqlalchemy.orm import joinedload
+    visita_completa = db.query(models.Visita).options(
+        joinedload(models.Visita.pessoa).joinedload(models.Pessoa.departamento)
+    ).filter(models.Visita.id == visita.id).first()
+    
+    return visita_completa
+
+@app.put("/api/portaria/check-out/{visita_id}", response_model=schemas.VisitaOut)
+def check_out(
+    visita_id: int,
+    db: Session = Depends(get_db),
+    current_user: models.Usuario = Depends(get_current_user)
+):
+    """Registrar saída de uma visita"""
+    
+    visita = db.query(models.Visita).filter(models.Visita.id == visita_id).first()
+    if not visita:
+        raise HTTPException(status_code=404, detail="Visita não encontrada")
+    
+    if visita.data_hora_saida:
+        raise HTTPException(status_code=400, detail="Esta visita já foi finalizada")
+    
+    # Registrar hora de saída
+    from datetime import datetime
+    visita.data_hora_saida = datetime.now()
+    db.commit()
+    db.refresh(visita)
+    
+    # Carregar o departamento da pessoa para retornar completo
+    from sqlalchemy.orm import joinedload
+    visita_completa = db.query(models.Visita).options(
+        joinedload(models.Visita.pessoa).joinedload(models.Pessoa.departamento)
+    ).filter(models.Visita.id == visita.id).first()
+    
+    return visita_completa
+
+@app.get("/api/portaria/visitas/ativas", response_model=List[schemas.VisitaOut])
+def list_visitas_ativas(
+    db: Session = Depends(get_db),
+    current_user: models.Usuario = Depends(get_current_user)
+):
+    """Listar todas as visitas ativas (sem saída registrada)"""
+    from sqlalchemy.orm import joinedload
+    
+    visitas = db.query(models.Visita).options(
+        joinedload(models.Visita.pessoa).joinedload(models.Pessoa.departamento)
+    ).filter(
+        models.Visita.data_hora_saida == None
+    ).order_by(models.Visita.data_hora_entrada.desc()).all()
+    
+    return visitas
+
+@app.get("/api/portaria/visitas/historico", response_model=List[schemas.VisitaOut])
+def list_historico_visitas(
+    skip: int = 0,
+    limit: int = 100,
+    db: Session = Depends(get_db),
+    current_user: models.Usuario = Depends(get_current_user)
+):
+    """Listar histórico de visitas finalizadas"""
+    from sqlalchemy.orm import joinedload
+    
+    visitas = db.query(models.Visita).options(
+        joinedload(models.Visita.pessoa).joinedload(models.Pessoa.departamento)
+    ).filter(
+        models.Visita.data_hora_saida != None
+    ).order_by(models.Visita.data_hora_saida.desc()).offset(skip).limit(limit).all()
+    
+    return visitas
+
+@app.get("/api/portaria/pessoas/buscar")
+def buscar_pessoa(
+    documento: Optional[str] = None,
+    nome: Optional[str] = None,
+    db: Session = Depends(get_db),
+    current_user: models.Usuario = Depends(get_current_user)
+):
+    """Buscar pessoa por documento ou nome"""
+    
+    query = db.query(models.Pessoa)
+    
+    if documento:
+        query = query.filter(models.Pessoa.documento.ilike(f"%{documento}%"))
+    
+    if nome:
+        query = query.filter(models.Pessoa.nome.ilike(f"%{nome}%"))
+    
+    pessoas = query.limit(10).all()
+    
+    return pessoas
 
 # Forçando reload

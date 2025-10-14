@@ -30,6 +30,24 @@ interface CreatePersonDialogProps {
 }
 
 export function CreatePersonDialog({ open, onOpenChange, formData, setFormData, departamentos, formatPhone, onCreate, loading }: CreatePersonDialogProps) {
+  // Add default empty object if formData is null or undefined
+  const safeFormData = formData || {
+    nome: '',
+    email: '',
+    tipo: '',
+    tem_acesso: false,
+    telefone: '',
+    documento: '',
+    tipo_servico: ''
+  };
+
+  // Safe setter function that checks if formData is null
+  const safeSetFormData = (newData: PessoaCreateForm) => {
+    if (setFormData) {
+      setFormData(newData);
+    }
+  };
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-[600px]">
@@ -40,15 +58,15 @@ export function CreatePersonDialog({ open, onOpenChange, formData, setFormData, 
         <div className="grid gap-4 py-4">
           <div className="grid gap-2">
             <Label htmlFor="nome">Nome</Label>
-            <Input id="nome" value={formData.nome} onChange={(e) => setFormData({ ...formData, nome: e.target.value })} />
+            <Input id="nome" value={safeFormData.nome || ''} onChange={(e) => safeSetFormData({ ...safeFormData, nome: e.target.value })} />
           </div>
           <div className="grid gap-2">
             <Label htmlFor="email">E-mail</Label>
-            <Input id="email" type="email" value={formData.email} onChange={(e) => setFormData({ ...formData, email: e.target.value })} />
+            <Input id="email" type="email" value={safeFormData.email || ''} onChange={(e) => safeSetFormData({ ...safeFormData, email: e.target.value })} />
           </div>
           <div className="grid gap-2">
             <Label htmlFor="tipo">Tipo</Label>
-            <Select value={formData.tipo} onValueChange={(value: string) => setFormData({ ...formData, tipo: value })}>
+            <Select value={safeFormData.tipo || ''} onValueChange={(value: string) => safeSetFormData({ ...safeFormData, tipo: value })}>
               <SelectTrigger id="tipo">
                 <SelectValue placeholder="Selecione" />
               </SelectTrigger>
@@ -63,10 +81,10 @@ export function CreatePersonDialog({ open, onOpenChange, formData, setFormData, 
           <div className="grid gap-2">
             <Label htmlFor="departamentoId">Departamento</Label>
             <Select
-              value={(formData.departamentoId ?? 0).toString()}
+              value={((safeFormData.departamentoId ?? 0).toString())}
               onValueChange={(value: string) => {
                 const id = parseInt(value, 10);
-                setFormData({ ...formData, departamentoId: id === 0 ? undefined : id });
+                safeSetFormData({ ...safeFormData, departamentoId: id === 0 ? undefined : id });
               }}
             >
               <SelectTrigger id="departamentoId">
@@ -86,18 +104,18 @@ export function CreatePersonDialog({ open, onOpenChange, formData, setFormData, 
             <Label htmlFor="telefone">Telefone</Label>
             <Input
               id="telefone"
-              value={formData.telefone || ""}
-              onChange={(e) => setFormData({ ...formData, telefone: formatPhone(e.target.value) })}
+              value={safeFormData.telefone || ""}
+              onChange={(e) => safeSetFormData({ ...safeFormData, telefone: formatPhone(e.target.value) })}
             />
           </div>
           <div className="grid gap-2">
             <Label htmlFor="documento">Documento</Label>
-            <Input id="documento" value={formData.documento || ""} onChange={(e) => setFormData({ ...formData, documento: e.target.value })} />
+            <Input id="documento" value={safeFormData.documento || ""} onChange={(e) => safeSetFormData({ ...safeFormData, documento: e.target.value })} />
           </div>
-          {formData.tipo === "PRESTADOR_SERVICO" && (
+          {safeFormData.tipo === "PRESTADOR_SERVICO" && (
             <div className="grid gap-2">
               <Label htmlFor="tipo_servico">Tipo de Serviço</Label>
-              <Input id="tipo_servico" value={formData.tipo_servico || ""} onChange={(e) => setFormData({ ...formData, tipo_servico: e.target.value })} />
+              <Input id="tipo_servico" value={safeFormData.tipo_servico || ""} onChange={(e) => safeSetFormData({ ...safeFormData, tipo_servico: e.target.value })} />
             </div>
           )}
         </div>

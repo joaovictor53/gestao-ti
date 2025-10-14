@@ -51,6 +51,8 @@ export function EditEquipmentForm({
     modelo_id: equipment.modelo_id?.toString() || "",
     codigo_patrimonio: equipment.codigo_patrimonio || "",
     numero_serie: equipment.numero_serie || "",
+    ip: equipment.ip || "",
+    mac: equipment.mac || "",
     usuario_responsavel_id: equipment.usuario_responsavel_id?.toString() || "",
     localizacao: equipment.localizacao || "",
     data_aquisicao: equipment.data_aquisicao
@@ -109,7 +111,7 @@ export function EditEquipmentForm({
           </Button>
         )}
       </DialogTrigger>
-      <DialogContent className="max-w-2xl">
+      <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Editar Equipamento #{equipment.id}</DialogTitle>
         </DialogHeader>
@@ -229,6 +231,36 @@ export function EditEquipmentForm({
                   numero_serie: e.target.value,
                 }))
               }
+            />
+          </div>
+
+          <div>
+            <Label htmlFor="ip">Endereço IP</Label>
+            <Input
+              id="ip"
+              value={formData.ip}
+              onChange={(e) =>
+                setFormData((prev) => ({
+                  ...prev,
+                  ip: e.target.value,
+                }))
+              }
+              placeholder="Ex: 192.168.1.10"
+            />
+          </div>
+
+          <div>
+            <Label htmlFor="mac">Endereço MAC</Label>
+            <Input
+              id="mac"
+              value={formData.mac}
+              onChange={(e) =>
+                setFormData((prev) => ({
+                  ...prev,
+                  mac: e.target.value,
+                }))
+              }
+              placeholder="Ex: 00:1A:2B:3C:4D:5E"
             />
           </div>
 

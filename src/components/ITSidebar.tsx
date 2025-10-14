@@ -16,6 +16,7 @@ import {
   ClipboardList,
   Bell,
   BarChart3,
+  Shield,
 } from "lucide-react";
 import { NavLink, useLocation } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
@@ -74,6 +75,12 @@ const managementItems = [
     url: "/people",
     icon: Contact,
     permission: "pessoas.visualizar" as const,
+  },
+  {
+    title: "Portaria",
+    url: "/portaria",
+    icon: Shield,
+    permission: "portaria.visualizar" as const,
   },
   {
     title: "Base de Conhecimento",
@@ -239,7 +246,7 @@ export function ITSidebar() {
           {collapsed ? (
             <div className="w-8 h-8 rounded overflow-hidden">
               <img
-                src={itLogo}
+                src="src/assets/logo.png"
                 alt="IT Dashboard"
                 className="w-full h-full object-cover"
               />
@@ -248,7 +255,7 @@ export function ITSidebar() {
             <div className="flex items-center gap-2">
               <div className="w-8 h-8 rounded overflow-hidden">
                 <img
-                  src={itLogo}
+                  src="src/assets/logo.png"
                   alt="IT Dashboard"
                   className="w-full h-full object-cover"
                 />

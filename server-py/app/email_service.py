@@ -9,7 +9,7 @@ import logging
 from dotenv import load_dotenv
 
 # Carregar variáveis de ambiente
-load_dotenv()
+# load_dotenv()  # Temporariamente desabilitado devido a problemas de codificação
 
 logger = logging.getLogger(__name__)
 

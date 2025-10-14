@@ -21,6 +21,7 @@ export interface Pessoa {
   departamento?: Departamento | null;
   empresa?: Empresa | null;
   tem_acesso: boolean;
+  usuario?: any;
 }
 
 interface PeopleTableProps {
@@ -60,7 +61,7 @@ export function PeopleTable({ pessoas, onView, onEdit, onDelete, getTipoLabel, g
               <TableCell>{pessoa.departamento?.nome || "—"}</TableCell>
               <TableCell>{pessoa.empresa?.nome || "—"}</TableCell>
               <TableCell>
-                {pessoa.tem_acesso ? (
+                {pessoa.usuario ? (
                   <Badge variant="default">Com acesso</Badge>
                 ) : (
                   <Badge variant="secondary">Sem acesso</Badge>

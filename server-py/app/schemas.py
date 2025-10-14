@@ -1,4 +1,4 @@
-from pydantic import BaseModel, Field, EmailStr, field_validator, model_validator
+from pydantic import BaseModel, Field, EmailStr, field_validator, model_validator, ConfigDict
 from typing import Optional, List, TYPE_CHECKING
 from datetime import datetime, date
 from enum import Enum
@@ -20,6 +20,11 @@ class PrioridadeAvisoEnum(str, Enum):
 class LoginRequest(BaseModel):
     email: EmailStr
     senha: str
+
+class LoginForm(BaseModel):
+    email: str
+    senha: str
+    remember_me: bool = False
 
 class Token(BaseModel):
     access_token: str
@@ -48,8 +53,7 @@ class DepartamentoOut(DepartamentoBase):
     criadoEm: datetime
     atualizadoEm: Optional[datetime]
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 # Schemas para Permissão
 class PermissaoBase(BaseModel):
@@ -64,8 +68,7 @@ class PermissaoOut(PermissaoBase):
     id: int
     criadoEm: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 # Schemas para Função (Role)
 class FuncaoBase(BaseModel):
@@ -88,8 +91,7 @@ class FuncaoOut(FuncaoBase):
     atualizadoEm: Optional[datetime]
     permissoes: List[PermissaoOut] = []
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 # Schemas para Usuario
 class UsuarioBase(BaseModel):
@@ -124,13 +126,24 @@ class UsuarioOut(BaseModel):
     funcoes: List[FuncaoOut] = []
     permissoes: List[str] = []  # Lista agregada de todas as permissões do usuário
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
+
+class AuthUser(BaseModel):
+    id: int
+    nome: str
+    email: EmailStr
+    tipo: Optional[str] = None  # Mantido para compatibilidade durante migração
+    departamento_id: Optional[int] = None
+    departamento: Optional[DepartamentoOut] = None
+    funcoes: List[FuncaoOut] = []
+    permissoes: List[str] = []  # Lista agregada de permissões
+
+    model_config = ConfigDict(from_attributes=True)
 
 # Schemas para Pessoa
 class PessoaBase(BaseModel):
     nome: str = Field(min_length=2, max_length=100)
-    email: EmailStr
+    email: Optional[str] = None  # Alterado de EmailStr para str opcional
     tipo: str = Field(default="COLABORADOR")  # COLABORADOR, VISITANTE, PRESTADOR_SERVICO, TERCEIRO
     documento: Optional[str] = Field(default=None, max_length=50)
     empresa: Optional[str] = Field(default=None, max_length=200)
@@ -184,8 +197,7 @@ class PessoaOut(PessoaBase):
     departamento: Optional[DepartamentoOut] = None
     usuario: Optional[UsuarioOut] = None
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 # Schema para conceder acesso (transformar pessoa em usuário)
 class ConcederAcessoRequest(BaseModel):
@@ -213,8 +225,7 @@ class ChamadoComentarioOut(ChamadoComentarioBase):
     atualizadoEm: Optional[datetime]
     usuario: Optional[UsuarioOut] = None
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 # Schemas para Chamado (expandidos)
 class ChamadoBase(BaseModel):
@@ -256,8 +267,7 @@ class ChamadoOut(ChamadoBase):
     equipamento: Optional["EquipamentoOut"] = None
     comentarios: List["ChamadoComentarioOut"] = []
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 # Schemas para Notificação
 class NotificacaoBase(BaseModel):
@@ -280,8 +290,7 @@ class NotificacaoOut(NotificacaoBase):
     criadoEm: datetime
     chamado: Optional["ChamadoOut"] = None
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 # Schema para controle de leitura de notificações
 class NotificacaoLeituraCreate(BaseModel):
@@ -294,8 +303,7 @@ class NotificacaoLeituraOut(BaseModel):
     usuario_id: int
     lida_em: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 # Schemas para configuração de Email SMTP
 class EmailConfigBase(BaseModel):
@@ -375,8 +383,7 @@ class MaterialAlmoxarifadoOut(MaterialAlmoxarifadoBase):
     criadoEm: datetime
     atualizadoEm: Optional[datetime]
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 class MovimentacaoAlmoxarifadoBase(BaseModel):
     tipo: str = Field(description="ENTRADA, SAIDA ou AJUSTE")
@@ -397,8 +404,7 @@ class MovimentacaoAlmoxarifadoOut(MovimentacaoAlmoxarifadoBase):
     material: Optional[MaterialAlmoxarifadoOut] = None
     usuario: Optional[UsuarioOut] = None
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 # Schemas para Inventário - Marcas
 class MarcaBase(BaseModel):
@@ -414,8 +420,7 @@ class MarcaUpdate(MarcaBase):
 
 class MarcaOut(MarcaBase):
     id: int
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 class ModeloBase(BaseModel):
     nome: str = Field(min_length=2, max_length=100)
@@ -431,8 +436,7 @@ class ModeloUpdate(ModeloBase):
 class ModeloOut(ModeloBase):
     id: int
     marca: MarcaOut # Inclui os dados da marca
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 class EquipamentoBase(BaseModel):
     nome: str = Field(max_length=200)
@@ -440,6 +444,8 @@ class EquipamentoBase(BaseModel):
     tipo: str
     modelo_id: Optional[int] = None
     numero_serie: Optional[str] = Field(max_length=100, default=None)
+    ip: Optional[str] = Field(max_length=100, default=None)
+    mac: Optional[str] = Field(max_length=17, default=None)
     status: str
     localizacao: Optional[str] = Field(max_length=200, default=None)
     departamento_id: Optional[int] = None
@@ -457,6 +463,8 @@ class EquipamentoUpdate(BaseModel):
     tipo: Optional[str] = None
     modelo_id: Optional[int] = None
     numero_serie: Optional[str] = Field(max_length=100, default=None)
+    ip: Optional[str] = Field(max_length=100, default=None)
+    mac: Optional[str] = Field(max_length=17, default=None)
     status: Optional[str] = None
     localizacao: Optional[str] = Field(max_length=200, default=None)
     data_aquisicao: Optional[date] = None
@@ -466,6 +474,9 @@ class EquipamentoUpdate(BaseModel):
     
 class EquipamentoOut(EquipamentoBase):
     id: int
+    ip: Optional[str] = None
+    mac: Optional[str] = None
+    numero_serie: Optional[str] = None
     patrimonio: Optional[str] = None
     modelo: Optional[ModeloOut] = None # Retorna o objeto completo do modelo
     
@@ -476,8 +487,7 @@ class EquipamentoOut(EquipamentoBase):
             return v.date()
         return v
     
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 # Schemas para Inventário - Suprimentos
 class SuprimentoBase(BaseModel):
@@ -522,8 +532,7 @@ class SuprimentoOut(SuprimentoBase):
     criadoEm: datetime
     atualizadoEm: Optional[datetime]
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 # Schemas para Movimentação de Suprimentos
 class MovimentacaoSuprimentoBase(BaseModel):
@@ -547,8 +556,7 @@ class MovimentacaoSuprimentoOut(MovimentacaoSuprimentoBase):
     equipamento_destino: Optional[EquipamentoOut] = None
     usuario: Optional[UsuarioOut] = None
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 # Schemas para Manutenção de Equipamentos
 class ManutencaoEquipamentoBase(BaseModel):
@@ -570,8 +578,7 @@ class ManutencaoEquipamentoOut(ManutencaoEquipamentoBase):
     equipamento: Optional[EquipamentoOut] = None
     tecnico_responsavel: Optional[UsuarioOut] = None
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 # Schemas para Requisições de Almoxarifado
 class RequisicaoItemBase(BaseModel):
@@ -586,8 +593,7 @@ class RequisicaoItemOut(RequisicaoItemBase):
     requisicao_id: int
     material: Optional[MaterialAlmoxarifadoOut] = None
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 class RequisicaoBase(BaseModel):
     departamento_id: int
@@ -632,8 +638,7 @@ class RequisicaoOut(RequisicaoBase):
     departamento: Optional[DepartamentoOut] = None
     itens: List[RequisicaoItemOut] = []
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 # Schemas para Aviso
 class AvisoBase(BaseModel):
@@ -661,10 +666,49 @@ class AvisoOut(AvisoBase):
     atualizadoEm: Optional[datetime]
     autor: Optional['UsuarioOut'] = None
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 # Resolver referência circular
 ChamadoComentarioOut.model_rebuild()
 NotificacaoOut.model_rebuild()
 AvisoOut.model_rebuild()
+
+# ===== SCHEMAS PARA PORTARIA =====
+
+# Schema base para Visita
+class VisitaBase(BaseModel):
+    pessoa_id: int
+    motivo: Optional[str] = None
+    observacoes: Optional[str] = None
+
+# Schema para Check-in (pode incluir dados de nova pessoa)
+class VisitaCheckIn(BaseModel):
+    # Dados da pessoa (para buscar ou criar)
+    documento: Optional[str] = None
+    nome: str = Field(min_length=2, max_length=100)
+    email: Optional[EmailStr] = None
+    tipo: Optional[str] = "VISITANTE"  # VISITANTE, PRESTADOR_SERVICO, etc.
+    empresa: Optional[str] = None
+    tipo_servico: Optional[str] = None
+    telefone: Optional[str] = None
+    departamento_id: Optional[int] = None  # Departamento que está visitando
+    
+    # Dados da visita
+    motivo: Optional[str] = Field(default=None, max_length=255)
+    observacoes: Optional[str] = None
+
+# Schema para Check-out
+class VisitaCheckOut(BaseModel):
+    data_hora_saida: Optional[datetime] = None
+
+# Schema de saída para Visita
+class VisitaOut(BaseModel):
+    id: int
+    pessoa_id: int
+    data_hora_entrada: datetime
+    data_hora_saida: Optional[datetime]
+    motivo: Optional[str]
+    observacoes: Optional[str]
+    pessoa: PessoaOut  # Incluir dados completos da pessoa
+    
+    model_config = ConfigDict(from_attributes=True)

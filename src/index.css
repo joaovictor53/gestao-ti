@@ -54,21 +54,14 @@ All colors MUST be HSL.
 
     --radius: 0.5rem;
 
-    --sidebar-background: 220 13% 96%;
-
-    --sidebar-foreground: 220 15% 20%;
-
-    --sidebar-primary: 217 91% 48%;
-
-    --sidebar-primary-foreground: 0 0% 98%;
-
-    --sidebar-accent: 220 13% 92%;
-
-    --sidebar-accent-foreground: 220 15% 15%;
-
-    --sidebar-border: 220 13% 88%;
-
-    --sidebar-ring: 217.2 91.2% 59.8%;
+    --sidebar-background: 217 91% 45%;
+    --sidebar-foreground: 0 0% 100%;
+    --sidebar-primary: 0 0% 100%;
+    --sidebar-primary-foreground: 217 91% 55%;
+    --sidebar-accent: 217 91% 48%;
+    --sidebar-accent-foreground: 0 0% 100%;
+    --sidebar-border: 217 91% 48%;
+    --sidebar-ring: 217 91% 65%;
 
     /* Cores específicas para texto */
     --text-primary: 220 15% 12%;
@@ -130,5 +123,6 @@ All colors MUST be HSL.
 
   body {
     @apply bg-background text-foreground;
+    font-size: 16px; /* Tamanho base padrão é 14px, você pode aumentar para 16px ou 17px */
   }
 }

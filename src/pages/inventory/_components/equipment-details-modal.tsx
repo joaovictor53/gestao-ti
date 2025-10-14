@@ -20,6 +20,7 @@ import {
   Package,
   Wrench,
   History,
+  Link,
 } from "lucide-react";
 import type { Equipment } from "@/lib/api";
 import { EditEquipmentForm } from "./edit-equipment-form";
@@ -121,6 +122,24 @@ export function EquipmentDetailsModal({
                   </h4>
                   <p className="text-gray-700">
                     {(equipment as any)?.numero_serie ?? "Não informado"}
+                  </p>
+                </div>
+                <div>
+                  <h4 className="font-medium mb-1 flex items-center gap-1">
+                    <Link className="h-4 w-4" />
+                    Endereço IP
+                  </h4>
+                  <p className="text-gray-700">
+                    {(equipment as any)?.ip ?? "Não informado"}
+                  </p>
+                </div>
+                <div>
+                  <h4 className="font-medium mb-1 flex items-center gap-1">
+                    <Hash className="h-4 w-4" />
+                    Endereço MAC
+                  </h4>
+                  <p className="text-gray-700">
+                    {(equipment as any)?.mac ?? "Não informado"}
                   </p>
                 </div>
                 <div>

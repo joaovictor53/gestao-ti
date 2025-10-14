@@ -1,26 +1,32 @@
-import React from 'react'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
-import { Separator } from '@/components/ui/separator'
-import EmailConfig from '@/components/EmailConfig'
-import { 
-  Settings as SettingsIcon, 
-  Shield, 
-  Users, 
-  Key, 
+import React from "react";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Separator } from "@/components/ui/separator";
+import EmailConfig from "@/components/EmailConfig";
+import {
+  Settings as SettingsIcon,
+  Shield,
+  Users,
+  Key,
   Database,
   Bell,
   Palette,
   Globe,
   Lock,
-  Mail
-} from 'lucide-react'
-import RolesManagementDialog from '@/components/RolesManagementDialog'
-import { useAuth } from '@/contexts/AuthContext'
+  Mail,
+} from "lucide-react";
+import RolesManagementDialog from "@/components/RolesManagementDialog";
+import { useAuth } from "@/contexts/AuthContext";
 
 const Settings: React.FC = () => {
-  const { user, hasPermission } = useAuth()
+  const { user, hasPermission } = useAuth();
 
   const settingsCategories = [
     {
@@ -40,7 +46,7 @@ const Settings: React.FC = () => {
               </Button>
             </RolesManagementDialog>
           ),
-          permission: "funcoes.visualizar"
+          permission: "funcoes.visualizar",
         },
         {
           title: "Usuários do Sistema",
@@ -54,10 +60,9 @@ const Settings: React.FC = () => {
               </a>
             </Button>
           ),
-          permission: "usuarios.visualizar"
+          permission: "usuarios.visualizar",
         },
-
-      ]
+      ],
     },
     {
       title: "Sistema",
@@ -72,17 +77,19 @@ const Settings: React.FC = () => {
             <Button variant="outline" className="w-full justify-start" disabled>
               <Bell className="mr-2 h-4 w-4" />
               Configurar Notificações
-              <Badge variant="secondary" className="ml-auto">Em breve</Badge>
+              <Badge variant="secondary" className="ml-auto">
+                Em breve
+              </Badge>
             </Button>
           ),
-          permission: "sistema.configurar"
+          permission: "sistema.configurar",
         },
         {
           title: "Email SMTP",
           description: "Configure servidor de email para envio de notificações",
           icon: Mail,
           component: <EmailConfig />,
-          permission: "sistema.configurar"
+          permission: "sistema.configurar",
         },
         {
           title: "Aparência",
@@ -92,12 +99,14 @@ const Settings: React.FC = () => {
             <Button variant="outline" className="w-full justify-start" disabled>
               <Palette className="mr-2 h-4 w-4" />
               Configurar Tema
-              <Badge variant="secondary" className="ml-auto">Em breve</Badge>
+              <Badge variant="secondary" className="ml-auto">
+                Em breve
+              </Badge>
             </Button>
           ),
-          permission: "sistema.configurar"
-        }
-      ]
+          permission: "sistema.configurar",
+        },
+      ],
     },
     {
       title: "Dados e Segurança",
@@ -112,10 +121,12 @@ const Settings: React.FC = () => {
             <Button variant="outline" className="w-full justify-start" disabled>
               <Database className="mr-2 h-4 w-4" />
               Configurar Backup
-              <Badge variant="secondary" className="ml-auto">Em breve</Badge>
+              <Badge variant="secondary" className="ml-auto">
+                Em breve
+              </Badge>
             </Button>
           ),
-          permission: "sistema.configurar"
+          permission: "sistema.configurar",
         },
         {
           title: "Logs de Auditoria",
@@ -125,36 +136,38 @@ const Settings: React.FC = () => {
             <Button variant="outline" className="w-full justify-start" disabled>
               <Lock className="mr-2 h-4 w-4" />
               Ver Logs
-              <Badge variant="secondary" className="ml-auto">Em breve</Badge>
+              <Badge variant="secondary" className="ml-auto">
+                Em breve
+              </Badge>
             </Button>
           ),
-          permission: "sistema.configurar"
-        }
-      ]
-    }
-  ]
+          permission: "sistema.configurar",
+        },
+      ],
+    },
+  ];
 
   const getUserRoleInfo = () => {
     if (!user?.funcoes || user.funcoes.length === 0) {
-      return { label: "Usuário", color: "bg-gray-100 text-gray-800" }
+      return { label: "Usuário", color: "bg-gray-100 text-gray-800" };
     }
-    
-    if (user.funcoes.some(f => f.nome === "Administrador")) {
-      return { label: "Administrador", color: "bg-red-100 text-red-800" }
-    }
-    if (user.funcoes.some(f => f.nome === "Técnico")) {
-      return { label: "Técnico", color: "bg-blue-100 text-blue-800" }
-    }
-    if (user.funcoes.some(f => f.nome === "RH")) {
-      return { label: "RH", color: "bg-purple-100 text-purple-800" }
-    }
-    if (user.funcoes.some(f => f.nome === "Almoxarifado")) {
-      return { label: "Almoxarifado", color: "bg-orange-100 text-orange-800" }
-    }
-    return { label: "Usuário", color: "bg-green-100 text-green-800" }
-  }
 
-  const roleInfo = getUserRoleInfo()
+    if (user.funcoes.some((f) => f.nome === "Administrador")) {
+      return { label: "Administrador", color: "bg-red-100 text-red-800" };
+    }
+    if (user.funcoes.some((f) => f.nome === "Técnico")) {
+      return { label: "Técnico", color: "bg-blue-100 text-blue-800" };
+    }
+    if (user.funcoes.some((f) => f.nome === "RH")) {
+      return { label: "RH", color: "bg-purple-100 text-purple-800" };
+    }
+    if (user.funcoes.some((f) => f.nome === "Almoxarifado")) {
+      return { label: "Almoxarifado", color: "bg-orange-100 text-orange-800" };
+    }
+    return { label: "Usuário", color: "bg-green-100 text-green-800" };
+  };
+
+  const roleInfo = getUserRoleInfo();
 
   return (
     <div className="container mx-auto p-6 space-y-6">
@@ -192,8 +205,12 @@ const Settings: React.FC = () => {
               <p className="text-lg">{user?.email}</p>
             </div>
             <div>
-              <p className="text-sm font-medium text-muted-foreground">Departamento</p>
-              <p className="text-lg">{user?.departamento?.nome || "Não definido"}</p>
+              <p className="text-sm font-medium text-muted-foreground">
+                Departamento
+              </p>
+              <p className="text-lg">
+                {user?.departamento?.nome || "Não definido"}
+              </p>
             </div>
           </div>
         </CardContent>
@@ -213,10 +230,11 @@ const Settings: React.FC = () => {
             <CardContent>
               <div className="grid gap-4">
                 {category.items.map((item, index) => {
-                  const hasRequiredPermission = !item.permission || hasPermission(item.permission)
-                  
+                  const hasRequiredPermission =
+                    !item.permission || hasPermission(item.permission);
+
                   if (!hasRequiredPermission) {
-                    return null
+                    return null;
                   }
 
                   return (
@@ -235,9 +253,11 @@ const Settings: React.FC = () => {
                           {item.component}
                         </div>
                       </div>
-                      {index < category.items.length - 1 && <Separator className="mt-4" />}
+                      {index < category.items.length - 1 && (
+                        <Separator className="mt-4" />
+                      )}
                     </div>
-                  )
+                  );
                 })}
               </div>
             </CardContent>
@@ -246,24 +266,25 @@ const Settings: React.FC = () => {
       </div>
 
       {/* Access Denied Message */}
-      {!hasPermission("sistema.configurar") && !hasPermission("funcoes.visualizar") && (
-        <Card className="border-orange-200 bg-orange-50">
-          <CardContent className="pt-6">
-            <div className="flex items-center gap-2 text-orange-800">
-              <Lock className="h-5 w-5" />
-              <div>
-                <h3 className="font-medium">Acesso Limitado</h3>
-                <p className="text-sm">
-                  Você tem acesso limitado às configurações. Entre em contato com um administrador 
-                  para solicitar permissões adicionais.
-                </p>
+      {!hasPermission("sistema.configurar") &&
+        !hasPermission("funcoes.visualizar") && (
+          <Card className="border-orange-200 bg-orange-50">
+            <CardContent className="pt-6">
+              <div className="flex items-center gap-2 text-orange-800">
+                <Lock className="h-5 w-5" />
+                <div>
+                  <h3 className="font-medium">Acesso Limitado</h3>
+                  <p className="text-sm">
+                    Você tem acesso limitado às configurações. Entre em contato
+                    com um administrador para solicitar permissões adicionais.
+                  </p>
+                </div>
               </div>
-            </div>
-          </CardContent>
-        </Card>
-      )}
+            </CardContent>
+          </Card>
+        )}
     </div>
-  )
-}
+  );
+};
 
-export default Settings
+export default Settings;

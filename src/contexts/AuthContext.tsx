@@ -3,7 +3,11 @@ import { AuthUser, login as apiLogin, getCurrentUser } from "../lib/api";
 
 interface AuthContextType {
   user: AuthUser | null;
-  login: (email: string, password: string) => Promise<void>;
+  login: (
+    email: string,
+    password: string,
+    remember_me?: boolean
+  ) => Promise<AuthUser>;
   logout: () => void;
   isLoading: boolean;
   isAuthenticated: boolean;
@@ -93,13 +97,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     initAuth();
   }, []);
 
-  const login = async (email: string, password: string) => {
+  const login = async (email: string, senha: string, remember_me: boolean) => {
+    // 1. Adicione remember_me
     try {
-      const response = await apiLogin({ email, senha: password });
-      localStorage.setItem("auth_token", response.access_token);
-      localStorage.setItem("user_data", JSON.stringify(response.user));
-      setUser(response.user);
+      // 2. Passe o objeto completo para apiLogin
+      const data = await apiLogin({ email, senha, remember_me });
+      setUser(data.user);
+      localStorage.setItem("auth_token", data.access_token);
+      localStorage.setItem("user_data", JSON.stringify(data.user));
+      return data.user;
     } catch (error) {
+      console.error("Erro no login:", error);
+      logout();
       throw error;
     }
   };
@@ -158,7 +167,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   };
 
   // Função de compatibilidade para sistema antigo
-  const hasLegacyPermission = (tipo: string | undefined, permission: string): boolean => {
+  const hasLegacyPermission = (
+    tipo: string | undefined,
+    permission: string
+  ): boolean => {
     if (!tipo) return false;
 
     const legacyPermissions: Record<string, string[]> = {
@@ -168,23 +180,50 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         // Acesso geral
         "sistema.dashboard",
         // Usuários
-        "usuarios.visualizar", "usuarios.criar", "usuarios.editar", "usuarios.excluir",
+        "usuarios.visualizar",
+        "usuarios.criar",
+        "usuarios.editar",
+        "usuarios.excluir",
         // Chamados
-        "chamados.visualizar_todos", "chamados.criar", "chamados.editar_todos", 
-        "chamados.gerenciar_status", "chamados.atribuir",
+        "chamados.visualizar_todos",
+        "chamados.criar",
+        "chamados.editar_todos",
+        "chamados.gerenciar_status",
+        "chamados.atribuir",
         // Departamentos
-        "departamentos.visualizar", "departamentos.criar", "departamentos.editar", "departamentos.excluir",
+        "departamentos.visualizar",
+        "departamentos.criar",
+        "departamentos.editar",
+        "departamentos.excluir",
         // Pessoas
-        "pessoas.visualizar", "pessoas.criar", "pessoas.editar", "pessoas.excluir",
+        "pessoas.visualizar",
+        "pessoas.criar",
+        "pessoas.editar",
+        "pessoas.excluir",
         // Notificações
-        "notificacoes.visualizar", "notificacoes.criar", "notificacoes.editar", "notificacoes.excluir",
+        "notificacoes.visualizar",
+        "notificacoes.criar",
+        "notificacoes.editar",
+        "notificacoes.excluir",
         // Almoxarifado
-        "almoxarifado.visualizar", "almoxarifado.criar", "almoxarifado.editar", "almoxarifado.excluir",
+        "almoxarifado.visualizar",
+        "almoxarifado.criar",
+        "almoxarifado.editar",
+        "almoxarifado.excluir",
         // Inventário
-        "inventario.visualizar", "inventario.criar", "inventario.editar", "inventario.excluir",
+        "inventario.visualizar",
+        "inventario.criar",
+        "inventario.editar",
+        "inventario.excluir",
         // RBAC
-        "permissoes.visualizar", "permissoes.criar", "permissoes.editar", "permissoes.excluir",
-        "funcoes.visualizar", "funcoes.criar", "funcoes.editar", "funcoes.excluir",
+        "permissoes.visualizar",
+        "permissoes.criar",
+        "permissoes.editar",
+        "permissoes.excluir",
+        "funcoes.visualizar",
+        "funcoes.criar",
+        "funcoes.editar",
+        "funcoes.excluir",
         // Sistema
         "sistema.configurar",
       ],
@@ -192,36 +231,54 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         "usuario",
         "tecnico",
         "sistema.dashboard",
-        "chamados.visualizar_todos", "chamados.criar", "chamados.editar_todos",
-        "chamados.gerenciar_status", "chamados.atribuir",
-        "inventario.visualizar", "inventario.criar", "inventario.editar",
+        "chamados.visualizar_todos",
+        "chamados.criar",
+        "chamados.editar_todos",
+        "chamados.gerenciar_status",
+        "chamados.atribuir",
+        "inventario.visualizar",
+        "inventario.criar",
+        "inventario.editar",
         "notificacoes.visualizar",
       ],
       rh: [
         "usuario",
         "sistema.dashboard",
-        "pessoas.visualizar", "pessoas.criar", "pessoas.editar", "pessoas.excluir",
-        "usuarios.visualizar", "usuarios.criar", "usuarios.editar",
+        "pessoas.visualizar",
+        "pessoas.criar",
+        "pessoas.editar",
+        "pessoas.excluir",
+        "usuarios.visualizar",
+        "usuarios.criar",
+        "usuarios.editar",
         "notificacoes.visualizar",
         // Requisições
-        "requisicoes.visualizar", "requisicoes.aprovar", "requisicoes.rejeitar",
+        "requisicoes.visualizar",
+        "requisicoes.aprovar",
+        "requisicoes.rejeitar",
       ],
       almoxarifado: [
         "usuario",
         "sistema.dashboard",
-        "almoxarifado.visualizar", "almoxarifado.criar", "almoxarifado.editar", "almoxarifado.excluir",
+        "almoxarifado.visualizar",
+        "almoxarifado.criar",
+        "almoxarifado.editar",
+        "almoxarifado.excluir",
         "notificacoes.visualizar",
       ],
       servicos_gerais: [
         "usuario",
         "sistema.dashboard",
-        "almoxarifado.visualizar", "almoxarifado.criar", "almoxarifado.editar",
+        "almoxarifado.visualizar",
+        "almoxarifado.criar",
+        "almoxarifado.editar",
         "notificacoes.visualizar",
       ],
       usuario: [
         "usuario",
         "sistema.dashboard",
-        "chamados.visualizar_proprios", "chamados.criar",
+        "chamados.visualizar_proprios",
+        "chamados.criar",
         "notificacoes.visualizar",
       ],
     };
@@ -232,11 +289,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   // Funções de acesso específicas
   const canAccessDashboard = (): boolean => {
     // Verificar se o usuário é administrador por função
-    const isAdminByRole = user?.funcoes?.some((f: any) => f.nome === "Administrador");
-    
+    const isAdminByRole = user?.funcoes?.some(
+      (f: any) => f.nome === "Administrador"
+    );
+
     // Verificar se o usuário é administrador por tipo
     const isAdminByType = user?.tipo === "admin";
-    
+
     // Permitir acesso apenas para administradores
     return isAdminByRole || isAdminByType || false;
   };
@@ -258,7 +317,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   };
 
   const canAccessTickets = (): boolean => {
-    return hasPermission("chamados.visualizar_todos") || hasPermission("chamados.visualizar_proprios");
+    return (
+      hasPermission("chamados.visualizar_todos") ||
+      hasPermission("chamados.visualizar_proprios")
+    );
   };
 
   const canAccessDepartments = (): boolean => {
@@ -278,7 +340,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   };
 
   const canAccessRequisitions = (): boolean => {
-    return hasPermission("requisicoes.visualizar") || hasPermission("requisicoes_compras.visualizar");
+    return (
+      hasPermission("requisicoes.visualizar") ||
+      hasPermission("requisicoes_compras.visualizar")
+    );
   };
 
   const canCreateMaterialRequisition = (): boolean => {
@@ -298,11 +363,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   };
 
   const canManageRequisitions = (): boolean => {
-    return hasPermission("requisicoes.gerenciar") || 
-           hasPermission("requisicoes_compras.gerenciar") ||
-           hasPermission("requisicoes.aprovar") ||
-           hasPermission("requisicoes.rejeitar") ||
-           hasPermission("requisicoes.atender");
+    return (
+      hasPermission("requisicoes.gerenciar") ||
+      hasPermission("requisicoes_compras.gerenciar") ||
+      hasPermission("requisicoes.aprovar") ||
+      hasPermission("requisicoes.rejeitar") ||
+      hasPermission("requisicoes.atender")
+    );
   };
 
   const getWarehouseAccess = () => {
@@ -347,28 +414,42 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
 
   // Funções de acesso a relatórios
   const canAccessReports = (): boolean => {
-    return hasPermission("relatorios.visualizar") || 
-           hasPermission("relatorios.inventario") || 
-           hasPermission("relatorios.almoxarifado") || 
-           hasPermission("relatorios.chamados") || 
-           hasPermission("relatorios.usuarios") ||
-           hasPermission("relatorios.gerenciar");
+    return (
+      hasPermission("relatorios.visualizar") ||
+      hasPermission("relatorios.inventario") ||
+      hasPermission("relatorios.almoxarifado") ||
+      hasPermission("relatorios.chamados") ||
+      hasPermission("relatorios.usuarios") ||
+      hasPermission("relatorios.gerenciar")
+    );
   };
 
   const canViewInventoryReports = (): boolean => {
-    return hasPermission("relatorios.inventario") || hasPermission("relatorios.gerenciar");
+    return (
+      hasPermission("relatorios.inventario") ||
+      hasPermission("relatorios.gerenciar")
+    );
   };
 
   const canViewWarehouseReports = (): boolean => {
-    return hasPermission("relatorios.almoxarifado") || hasPermission("relatorios.gerenciar");
+    return (
+      hasPermission("relatorios.almoxarifado") ||
+      hasPermission("relatorios.gerenciar")
+    );
   };
 
   const canViewTicketReports = (): boolean => {
-    return hasPermission("relatorios.chamados") || hasPermission("relatorios.gerenciar");
+    return (
+      hasPermission("relatorios.chamados") ||
+      hasPermission("relatorios.gerenciar")
+    );
   };
 
   const canViewUserReports = (): boolean => {
-    return hasPermission("relatorios.usuarios") || hasPermission("relatorios.gerenciar");
+    return (
+      hasPermission("relatorios.usuarios") ||
+      hasPermission("relatorios.gerenciar")
+    );
   };
 
   const canManageReports = (): boolean => {

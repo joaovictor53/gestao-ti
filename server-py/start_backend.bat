@@ -1,5 +1,5 @@
 @echo off
-echo Iniciando o backend do TI Vista Agil...
+echo Iniciando o backend do SGA Arquidiocese...
 echo.
 
 REM Navegar para o diretório do backend
